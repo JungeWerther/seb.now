@@ -20,6 +20,7 @@ class Table(StrEnum):
     AP_FOLLOWERS = "ap_followers"
     AP_POSTS = "ap_posts"
     APP_SETTINGS = "app_settings"
+    CONCEPT_FILES = "concept_files"
     CRAWLER_ACCOUNTS = "crawler_accounts"
     CRAWLER_AGENTS = "crawler_agents"
     DOMAIN_SOURCE_TYPES = "domain_source_types"
@@ -58,6 +59,8 @@ class Table(StrEnum):
     QUERY_READINGS = "query_readings"
     REMOTE_ACTORS = "remote_actors"
     REPLIES = "replies"
+    SITE_BRANDS = "site_brands"
+    SITE_HOSTS = "site_hosts"
     SOURCES = "sources"
     STYLE_PICKS = "style_picks"
     STYLE_PRIMITIVES = "style_primitives"
@@ -113,6 +116,15 @@ class ApPostsRow(TypedDict):
 class AppSettingsRow(TypedDict):
     key: str
     value: str
+
+
+class ConceptFilesRow(TypedDict):
+    id: str
+    entity_id: str
+    owner_id: str
+    role: str
+    path: str
+    created_at: str
 
 
 class CrawlerAccountsRow(TypedDict):
@@ -500,6 +512,22 @@ class RepliesRow(TypedDict):
     ap_object_id: str | None
     ap_state: str | None
     in_reply_to_id: str | None
+
+
+class SiteBrandsRow(TypedDict):
+    host: str | None
+    is_primary: bool | None
+    site_id: str | None
+    name: str | None
+    owner_id: str | None
+    icon_path: str | None
+    banner_path: str | None
+
+
+class SiteHostsRow(TypedDict):
+    host: str
+    site_id: str
+    is_primary: bool
 
 
 class SourcesRow(TypedDict):
