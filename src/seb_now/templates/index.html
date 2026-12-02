@@ -1104,6 +1104,9 @@
       line-height: 1.4;
       animation: cookie-banner-in 0.2s ease-out;
     }
+    /* Its display: flex would otherwise beat the hidden attribute's default
+       display: none, showing it before the script has decided to. */
+    #cookie-banner[hidden] { display: none; }
     #cookie-banner p { margin: 0; flex: 1; }
     #cookie-banner button {
       flex: none;

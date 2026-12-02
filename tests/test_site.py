@@ -367,6 +367,8 @@ def test_render_includes_a_hidden_essential_only_storage_notice() -> None:
     # Hidden until the page script has checked it wasn't already taken, so a
     # returning reader never sees it flash.
     assert 'id="cookie-banner" aria-label="Storage" hidden' in banner
+    # ...which only holds if its own display rule doesn't beat the attribute.
+    assert "#cookie-banner[hidden] { display: none; }" in html
     assert '<button id="cookie-banner-accept" type="button">Essential only</button>' in banner
     assert "No trackers." in banner
     assert "setupCookieBanner();" in html
