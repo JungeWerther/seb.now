@@ -200,7 +200,27 @@ def test_merging_an_anonymous_session_carries_its_files(db: "psycopg.Connection"
     assert db.execute("select count(*) from account_columns_missing").fetchone() == (0,)
     assert db.execute(
         "select strategy, conflict_keys from account_columns where tbl = 'public.concept_files'::regclass and col = 'owner_id'"
-    ).fetchone() == ("move", ["entity_id", "role"])
+    ).fetchone() == ("move", ["entity_id,role"])
+
+
+def test_merging_keeps_same_role_files_on_different_concepts(db: "psycopg.Connection") -> None:
+    anonymous, account = user(db), user(db, anonymous=False)
+    theirs, mine = entity(db, "theirs", "entity.site", anonymous), entity(db, "mine", "entity.site", account)
+    db.execute(
+        "insert into concept_files (entity_id, owner_id, role, path) values (%s, %s, 'icon', %s), (%s, %s, 'icon', %s)",
+        (theirs, anonymous, f"{anonymous}/icon-a.png", mine, account, f"{account}/icon-b.png"),
+    )
+    db.execute("select merge_account(%s, %s)", (anonymous, account))
+    rows = db.execute("select entity_id, owner_id from concept_files").fetchall()
+    assert set(rows) == {(theirs, account), (mine, account)}
+
+
+@pytest.mark.parametrize("table", ["site_hosts", "concept_files"])
+@pytest.mark.parametrize("role", ["anon", "authenticated"])
+def test_clients_cannot_truncate(db: "psycopg.Connection", table: str, role: str) -> None:
+    assert db.execute("select has_table_privilege(%s, %s, 'truncate')", (role, f"public.{table}")).fetchone() == (
+        False,
+    )
 
 
 def test_the_fediverse_host_is_the_site_origins(db: "psycopg.Connection") -> None:

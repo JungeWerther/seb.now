@@ -57,7 +57,8 @@ for each row execute function public.site_hosts_site_is_site();
 alter table public.site_hosts enable row level security;
 create policy "site hosts are publicly readable" on public.site_hosts
   for select to anon, authenticated using (true);
-revoke insert, update, delete on public.site_hosts from anon, authenticated;
+-- Truncate too: it bypasses RLS.
+revoke insert, update, delete, truncate, references, trigger on public.site_hosts from anon, authenticated;
 
 create table public.concept_files (
   id uuid primary key default gen_random_uuid(),
@@ -96,11 +97,15 @@ create policy "Owners unlink their own files" on public.concept_files
 grant select, insert, update, delete on public.concept_files to authenticated;
 grant select on public.concept_files to anon;
 revoke insert, update, delete on public.concept_files from anon;
+-- Truncate bypasses RLS, so no client gets it.
+revoke truncate, references, trigger on public.concept_files from anon, authenticated;
 
 -- Merging an anonymous session into an account carries its links along; the
--- account's own file wins a role both have.
+-- account's own file wins a role both have on the same concept. One composite
+-- key group (entity and role together), not two: separate groups would drop an
+-- anonymous icon on one concept because the account has an icon on another.
 insert into public.account_columns (tbl, col, strategy, conflict_keys) values
-  ('public.concept_files', 'owner_id', 'move', '{entity_id,role}');
+  ('public.concept_files', 'owner_id', 'move', '{"entity_id,role"}');
 
 -- The bucket. Public reads go through Storage's CDN by URL; writes need the
 -- policies below.
