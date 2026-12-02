@@ -7,9 +7,6 @@
   <meta http-equiv="Content-Security-Policy" content="__CONTENT_SECURITY_POLICY__">
   <title>seb.now</title>
   <!--__APP_HEAD__-->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&display=swap" rel="stylesheet">
   <style>
     :root {
       color-scheme: light dark;
@@ -1084,18 +1081,66 @@
       from { transform: translateY(0); opacity: 1; }
       to { transform: translateY(120%); opacity: 0; }
     }
+    /* The storage notice: a block pinned to the top of the screen, one gutter
+       in, as wide as the search bar, until "Essential only" sends it up and
+       off the screen (only fading out for readers who ask for less motion);
+       the page script removes it when that animation ends. */
+    #cookie-banner {
+      position: fixed;
+      top: calc(env(safe-area-inset-top) + var(--gutter));
+      left: 50%;
+      width: min(calc(100% - 2 * var(--gutter) - var(--block-depth)), var(--dock-width));
+      transform: translateX(-50%);
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+      padding: 0.75rem 1rem;
+      box-sizing: border-box;
+      background: var(--post-bg);
+      color: var(--fg);
+      border-radius: var(--block-radius);
+      font-size: 0.85rem;
+      line-height: 1.4;
+      animation: cookie-banner-in 0.2s ease-out;
+    }
+    #cookie-banner p { margin: 0; flex: 1; }
+    #cookie-banner button {
+      flex: none;
+      background: var(--positive);
+      color: var(--post-bg);
+      font: inherit;
+      font-weight: 600;
+      padding: 0.45rem 0.8rem;
+      border-radius: var(--block-radius);
+      cursor: pointer;
+    }
+    #cookie-banner.leaving { animation: cookie-banner-out 0.28s cubic-bezier(0.5, 0, 0.75, 0) forwards; }
+    @keyframes cookie-banner-in {
+      from { transform: translate(-50%, -0.5rem); opacity: 0; }
+      to { transform: translate(-50%, 0); opacity: 1; }
+    }
+    @keyframes cookie-banner-out {
+      from { transform: translate(-50%, 0); opacity: 1; }
+      to { transform: translate(-50%, calc(-100% - var(--gutter) - env(safe-area-inset-top) - 2 * var(--block-depth))); opacity: 0; }
+    }
+    @keyframes cookie-banner-fade { to { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) {
+      #cookie-banner { animation: none; }
+      #cookie-banner.leaving { animation-name: cookie-banner-fade; }
+    }
     /* Blocks (theme.css): square, outlined, and extruded down-right with the
        corners joined diagonally. Zero specificity, so a state rule only
        swaps --ink (hover, focus, shared, pressed) or --depth. */
-    :where(#search-input, #reply-composer, .dock-action, .bubble, dialog.overlay, .toast,
-      #inbox-list button, #appearance-list button, #handle-input, #handle-save, #taste-reset,
+    :where(#search-input, #reply-composer, .dock-action, .bubble, dialog.overlay, .toast, #cookie-banner,
+      #cookie-banner button, #inbox-list button, #appearance-list button, #handle-input, #handle-save, #taste-reset,
       .swipe-content .reply-btn, .post-footer .score, .post-footer .vote-down, #reply-send,
       .query-chip, .meta .topic, .post-footer .entity, .tag, #focus-back, #find-sources, .taste-thumb) {
       border: var(--block-edge);
       box-shadow: var(--extrusion);
     }
     /* Small ones: chips and the buttons inside a card, bar or dialog. */
-    :where(#inbox-list button, #appearance-list button, #handle-input, #handle-save, #taste-reset,
+    :where(#cookie-banner button, #inbox-list button, #appearance-list button, #handle-input, #handle-save, #taste-reset,
       .swipe-content .reply-btn, .post-footer .score, .post-footer .vote-down, #reply-send,
       .query-chip, .meta .topic, .post-footer .entity, .tag, #focus-back, #find-sources, .taste-thumb) {
       --depth: calc(var(--block-depth) / 2);
@@ -1114,6 +1159,7 @@
        this is the clickjacking defence. */
     html:not(.unframed) body { display: none !important; }
   </style>
+  <!--__FONT_FACES__-->
 </head>
 <body>
   <header>
@@ -1161,6 +1207,10 @@
     </div>
   </header>
   <div id="toast-container" role="status"></div>
+  <aside id="cookie-banner" aria-label="Storage" hidden>
+    <p>seb.now only stores what it needs to work: your session, settings and what you've seen. No trackers.</p>
+    <button id="cookie-banner-accept" type="button">Essential only</button>
+  </aside>
   <dialog id="taste-overlay" class="overlay" closedby="any" aria-labelledby="taste-title">
     <div class="overlay-head">
       <p class="overlay-title" id="taste-title">My Algorithm</p>
@@ -5873,6 +5923,52 @@
       replyInput.addEventListener("blur", () => setTimeout(reposition, 350));
     }
 
+    // The storage notice (#cookie-banner). seb.now keeps only what it needs to
+    // work (the session, Appearance picks, the last search, what was seen, the
+    // entity index) and serves its fonts itself, so the one choice is
+    // "Essential only". Taking it sends the notice off the screen and stores
+    // its version, so it shows again only when COOKIE_BANNER_VERSION is bumped
+    // (when what the site keeps changes). Without storage it's dismissed for
+    // this visit only. Crawlers never see it.
+    const COOKIE_BANNER_ID = "cookie-banner";
+    const COOKIE_BANNER_ACCEPT_ID = "cookie-banner-accept";
+    const COOKIE_BANNER_STORAGE_KEY = "seb-now-cookie-banner";
+    const COOKIE_BANNER_VERSION = "1";
+    const COOKIE_BANNER_LEAVING_CLASS = "leaving";
+
+    function cookieBannerTaken() {
+      try {
+        return localStorage.getItem(COOKIE_BANNER_STORAGE_KEY) === COOKIE_BANNER_VERSION;
+      } catch {
+        return false;
+      }
+    }
+
+    function rememberCookieBanner() {
+      try {
+        localStorage.setItem(COOKIE_BANNER_STORAGE_KEY, COOKIE_BANNER_VERSION);
+      } catch {
+        // No storage: dismissed for this visit only.
+      }
+    }
+
+    function dismissCookieBanner(banner) {
+      rememberCookieBanner();
+      banner.addEventListener(ANIMATION_END_EVENT, () => banner.remove(), { once: true });
+      banner.classList.add(COOKIE_BANNER_LEAVING_CLASS);
+    }
+
+    function setupCookieBanner() {
+      const banner = document.getElementById(COOKIE_BANNER_ID);
+      if (IS_CRAWLER || cookieBannerTaken()) {
+        banner.remove();
+        return;
+      }
+      banner.hidden = false;
+      document.getElementById(COOKIE_BANNER_ACCEPT_ID)
+        .addEventListener(CLICK_EVENT, () => dismissCookieBanner(banner), { once: true });
+    }
+
     applyStoredBuiltinStyles();
     applyStoredStyles();
     refreshBuiltinStyles();
@@ -5889,6 +5985,7 @@
     setupReplies();
     setupLinkPage();
     setupViewportPinning();
+    setupCookieBanner();
   </script>
 </body>
 </html>

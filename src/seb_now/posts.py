@@ -15,6 +15,7 @@ from typing import TypedDict
 
 from seb_now.auth import get_unauthenticated_client
 from seb_now.db_types import Table
+from seb_now.fonts import with_font_faces
 from seb_now.pwa import with_icon_links
 from seb_now.rows import select, validated
 from seb_now.sanitize import content_security_policy, is_safe_slug, render_markdown, safe_http_url
@@ -78,6 +79,7 @@ def load_posts() -> list[Post]:
     return [post for link in validated(PostRow, response.data) if (post := post_from_link(link))]
 
 
+@with_font_faces
 @with_icon_links
 @with_theme_css
 def render_post(post: Post) -> str:
@@ -98,9 +100,6 @@ def render_post(post: Post) -> str:
   <meta property="og:description" content="{escape(post.description)}">
   <meta property="og:url" content="{escape(post.url)}">
   {og_image_tag}
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" rel="stylesheet">
   <style>
     /*__THEME_CSS__*/
     :root {{ color-scheme: light dark; }}
@@ -132,6 +131,7 @@ def render_post(post: Post) -> str:
     :where(.cover, article pre) {{ border: var(--block-edge); box-shadow: var(--extrusion); }}
     :where(article pre) {{ --depth: calc(var(--block-depth) / 2); }}
   </style>
+  <!--__FONT_FACES__-->
 </head>
 <body>
   <a class="back" href="{SITE_URL}/">&larr; seb.now</a>

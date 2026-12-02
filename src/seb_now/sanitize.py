@@ -19,8 +19,6 @@ import markdown
 import nh3
 
 from seb_now.constants import (
-    GOOGLE_FONTS_FILE_ORIGIN,
-    GOOGLE_FONTS_STYLESHEET_ORIGIN,
     POST_SLUG_PATTERN,
     SAFE_URL_SCHEMES,
     SELF_SOURCE,
@@ -71,8 +69,8 @@ def content_security_policy(
         "script-src": script_src or ["'none'"],
         "connect-src": connect_src or ["'none'"],
         "img-src": [SELF_SOURCE, "https:", "data:"],
-        "style-src": ["'unsafe-inline'", GOOGLE_FONTS_STYLESHEET_ORIGIN],
-        "font-src": [GOOGLE_FONTS_FILE_ORIGIN],
+        "style-src": ["'unsafe-inline'"],
+        "font-src": [SELF_SOURCE],
         "base-uri": ["'none'"],
         "form-action": ["'none'"],
         **{name: sources for name, sources in optional.items() if sources},

@@ -126,10 +126,11 @@ CONNECT_PATH = "connect"
 # change both together.
 SUPABASE_JS_URL = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"
 SUPABASE_JS_INTEGRITY = "sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok"
-# site.py / posts.py — Content-Security-Policy origins for the Google Fonts
-# stylesheet and the font files it references.
-GOOGLE_FONTS_STYLESHEET_ORIGIN = "https://fonts.googleapis.com"
-GOOGLE_FONTS_FILE_ORIGIN = "https://fonts.gstatic.com"
+# fonts.py — the typeface's files are served from the site's own `/fonts/`
+# (no font CDN), which pages preload the Latin file from.
+FONTS_PATH = "fonts"
+FONT_FILE_GLOB = "*.woff2"
+FONT_PRELOAD_FILE = "bricolage-grotesque-latin-opsz-normal.woff2"
 # sanitize.py — the CSP source for the page's own origin
 SELF_SOURCE = "'self'"
 
