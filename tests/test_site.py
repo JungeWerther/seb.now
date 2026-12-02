@@ -360,6 +360,23 @@ def test_render_includes_reply_composer_in_the_dock() -> None:
     assert "setupReplies" in html
 
 
+def test_render_includes_a_hidden_essential_only_storage_notice() -> None:
+    html = render([])
+
+    banner = html[html.index('<aside id="cookie-banner"') : html.index("</aside>")]
+    # Hidden until the page script has checked it wasn't already taken, so a
+    # returning reader never sees it flash.
+    assert 'id="cookie-banner" aria-label="Storage" hidden' in banner
+    # ...which only holds if its own display rule doesn't beat the attribute.
+    assert "#cookie-banner[hidden] { display: none; }" in html
+    assert '<button id="cookie-banner-accept" type="button">Essential only</button>' in banner
+    assert "No trackers." in banner
+    assert "setupCookieBanner();" in html
+    # It leaves by animation, which removes it; reduced motion only fades it.
+    assert "#cookie-banner.leaving { animation: cookie-banner-out" in html
+    assert "#cookie-banner.leaving { animation-name: cookie-banner-fade; }" in html
+
+
 def test_template_never_assigns_non_literal_html() -> None:
     # Replies are untrusted user text; they must reach the DOM via textContent.
     # Any innerHTML/outerHTML/insertAdjacentHTML fed by a non-literal is an XSS

@@ -1420,9 +1420,8 @@ the old one. It answers a navigation to `/` or an app route network-first, the
 last page it fetched when offline (one copy, keyed `/`, since every route is the
 catch-all document); the app routes are read from the page script's
 `*_PATH_PATTERN`s (`app_route_prefixes`), so **a new routed page needs nothing
-here**, but its pattern must keep the `^/x/` shape. The icons, the manifest and
-the pinned supabase-js file are cache-first, Google Fonts stale-while-revalidate,
-and everything else (Supabase, covers, `/posts/`, `/oauth/consent`, `/connect`,
+here**, but its pattern must keep the `^/x/` shape. The icons, the manifest, the
+font files and the pinned supabase-js file are cache-first, and everything else (Supabase, covers, `/posts/`, `/oauth/consent`, `/connect`,
 `/mcp`, `/ap`, `/.well-known`, `llms.txt`) passes through untouched. The page
 registers it on `load` (`SERVICE_WORKER_URL`) and works the same without it. The
 index's CSP adds `worker-src 'self'` and `manifest-src 'self'`
@@ -1430,6 +1429,24 @@ index's CSP adds `worker-src 'self'` and `manifest-src 'self'`
 every page's `img-src` allows `'self'` for the icons. `with_app_head` fills the
 index's `<!--__APP_HEAD__-->`; `with_icon_links` gives the other pages (posts,
 consent, connect) just the icons. QA: `tests/test_pwa.py`.
+
+**Fonts and the storage notice — nothing leaves for a third party before a
+choice.** The typeface (Bricolage Grotesque, OFL, `src/seb_now/fonts/`) is served
+from seb.now, not Google Fonts: `seb_now.fonts` copies the woff2 files to
+`dist/fonts/` (`write_fonts`), and `with_font_faces` fills each page's
+`<!--__FONT_FACES__-->` (after its main `<style>`) with `fonts/fonts.css`'s
+`@font-face` rules and a preload of the Latin file; every CSP's `font-src` is
+`'self'` and `style-src` only `'unsafe-inline'`, so a font CDN can't creep back
+(`tests/test_fonts.py`). Since everything the site stores is what it needs to
+work (session, Appearance picks, the last search, seen links, the entity
+index), the index's storage notice (`#cookie-banner`) offers one choice,
+**Essential only**: it slides up off the screen (fades, under reduced motion),
+and `seb-now-cookie-banner` in localStorage holds `COOKIE_BANNER_VERSION`, so
+it shows again only when that's bumped. **Bump it whenever the site starts
+storing something new or loads anything from a third party that isn't needed
+to work**; anything optional needs a real choice in the notice first, not this
+one button. Crawlers never see it; it's `hidden` in the markup so a returning
+reader never sees it flash.
 
 **ActivityPub proxy — real actor, not a stub.** `fediverse-ingest` above
 only ever *reads* from the fediverse (Mastodon's public REST API).

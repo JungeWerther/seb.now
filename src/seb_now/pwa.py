@@ -12,7 +12,8 @@ own `*_PATH_PATTERN`s, so the service worker can't fall out of step with them.
   with Pillow as PNGs (192 and 512 "any", 512 maskable, Apple's 180) and as an
   SVG favicon that follows the reader's colour scheme.
 - `sw.js`: templates/sw.js (compiled from frontend/src/sw/sw.ts) filled with
-  its version, routes and files to cache (see that file for what it does).
+  its version, routes and files to cache, the font files among them (see that
+  file for what it does).
 - the head tags: `with_app_head` (the index: manifest, theme colours, icons)
   and `with_icon_links` (every other page: just the icons).
 """
@@ -22,10 +23,10 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, field, fields
 from enum import Enum
-from functools import reduce, wraps
+from functools import reduce
 from html import escape
 from pathlib import Path
 
@@ -41,8 +42,6 @@ from seb_now.constants import (
     APPLE_TOUCH_ICON_PATH,
     APPLE_TOUCH_ICON_SIZE,
     FAVICON_SVG_PATH,
-    GOOGLE_FONTS_FILE_ORIGIN,
-    GOOGLE_FONTS_STYLESHEET_ORIGIN,
     ICON_DEPTH,
     ICON_DOT_RADIUS,
     ICON_FACE_END,
@@ -63,6 +62,8 @@ from seb_now.constants import (
     SHORTCUT_TOP_URL,
     SUPABASE_JS_URL,
 )
+from seb_now.fonts import font_paths
+from seb_now.head import filling
 from seb_now.sanitize import script_json
 from seb_now.theme import current_style_tokens, theme_css
 
@@ -76,7 +77,6 @@ SW_VERSION_PLACEHOLDER = "__SW_VERSION__"
 SW_APP_ROUTE_PREFIXES_PLACEHOLDER = "__SW_APP_ROUTE_PREFIXES__"
 SW_PRECACHE_PLACEHOLDER = "__SW_PRECACHE__"
 SW_PINNED_PLACEHOLDER = "__SW_PINNED__"
-SW_STALE_ORIGINS_PLACEHOLDER = "__SW_STALE_ORIGINS__"
 
 # A custom property's declaration in a stylesheet: `--color-page: #ebedf1;`.
 CSS_DECLARATION = re.compile(r"(--[a-z0-9-]+)\s*:\s*([^;{}]+);")
@@ -278,7 +278,7 @@ def manifest(palette: Palette) -> dict[str, object]:
 def precached_paths() -> tuple[str, ...]:
     """The app's own files, cached on install (the page itself is cached as `/`)."""
     files = (MANIFEST_PATH, FAVICON_SVG_PATH, APPLE_TOUCH_ICON_PATH, *(icon.path for icon in icons()))
-    return tuple(f"/{path}" for path in files)
+    return (*(f"/{path}" for path in files), *font_paths())
 
 
 def service_worker(index_html: str, page_template: str) -> str:
@@ -290,7 +290,6 @@ def service_worker(index_html: str, page_template: str) -> str:
         SW_APP_ROUTE_PREFIXES_PLACEHOLDER: script_json(list(app_route_prefixes(page_template))),
         SW_PRECACHE_PLACEHOLDER: script_json(list(precached_paths())),
         SW_PINNED_PLACEHOLDER: script_json([SUPABASE_JS_URL]),
-        SW_STALE_ORIGINS_PLACEHOLDER: script_json([GOOGLE_FONTS_STYLESHEET_ORIGIN, GOOGLE_FONTS_FILE_ORIGIN]),
     }
     return reduce(lambda code, sub: code.replace(*sub), substitutions.items(), SERVICE_WORKER_TEMPLATE_PATH.read_text())
 
@@ -313,25 +312,8 @@ def app_head(palette: Palette) -> str:
     )
 
 
-def _filling(placeholder: str, head: Callable[[], str]) -> Callable[[Callable[..., str]], Callable[..., str]]:
-    """A decorator that fills `placeholder` in the rendered page with `head()`.
-
-    Head tags, outside any script, so filling them after a script hash has
-    been taken changes nothing the CSP covers.
-    """
-
-    def decorate[**P](render: Callable[P, str]) -> Callable[P, str]:
-        @wraps(render)
-        def rendered(*args: P.args, **kwargs: P.kwargs) -> str:
-            return render(*args, **kwargs).replace(placeholder, head())
-
-        return rendered
-
-    return decorate
-
-
-with_app_head = _filling(APP_HEAD_PLACEHOLDER, lambda: app_head(current_palette()))
-with_icon_links = _filling(ICON_LINKS_PLACEHOLDER, icon_links)
+with_app_head = filling(APP_HEAD_PLACEHOLDER, lambda: app_head(current_palette()))
+with_icon_links = filling(ICON_LINKS_PLACEHOLDER, icon_links)
 
 
 def _write(path: Path, content: str) -> Path:
