@@ -7,9 +7,8 @@
 // - a navigation to one of the page's own routes (APP_ROUTE_PREFIXES): the
 //   network first, the last page it fetched when offline. Every route is the
 //   same catch-all document, so one copy (keyed SHELL_PATH) serves them all.
-// - a precached file (the icons and manifest) or a pinned cross-origin file
-//   (supabase-js, whose SRI hash pins its bytes): the cache first.
-// - a font from a STALE_ORIGINS origin: the cache, refreshed behind it.
+// - a precached file (the icons, manifest and font files) or a pinned
+//   cross-origin file (supabase-js, whose SRI hash pins its bytes): the cache first.
 // Everything else (Supabase's API, covers, favicons, posts, the OAuth consent
 // and connect pages, the MCP and ActivityPub routes) passes straight through.
 // The cache is named by the build's version, so a deploy drops the old one.
@@ -21,7 +20,6 @@ const SHELL_PATH = "/";
 const APP_ROUTE_PREFIXES = __SW_APP_ROUTE_PREFIXES__;
 const PRECACHE = new Set(__SW_PRECACHE__);
 const PINNED = new Set(__SW_PINNED__);
-const STALE_ORIGINS = new Set(__SW_STALE_ORIGINS__);
 const GET = "GET";
 const NAVIGATE = "navigate";
 const OFFLINE = new Response(null, { status: 503, statusText: "Offline" });
@@ -42,20 +40,11 @@ const networkFirstShell = async (request) => {
     }
 };
 const cacheFirst = async (request) => (await cached(request)) ?? store(request, await fetch(request));
-const staleWhileRevalidate = async (request) => {
-    const refreshed = fetch(request).then((response) => store(request, response));
-    const hit = await cached(request);
-    if (hit === undefined)
-        return refreshed;
-    refreshed.catch(() => undefined);
-    return hit;
-};
 // Which strategy a request gets, first match wins; none means the browser's own.
 const strategyByRequest = [
     [(request, url) => request.mode === NAVIGATE && isAppRoute(url), networkFirstShell],
     [(_, url) => url.origin === worker.location.origin && PRECACHE.has(url.pathname), cacheFirst],
     [(_, url) => PINNED.has(url.href), cacheFirst],
-    [(_, url) => STALE_ORIGINS.has(url.origin), staleWhileRevalidate],
 ];
 worker.addEventListener("install", (event) => {
     event.waitUntil(caches.open(CACHE_NAME)

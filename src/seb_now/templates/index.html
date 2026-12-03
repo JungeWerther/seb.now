@@ -7,9 +7,6 @@
   <meta http-equiv="Content-Security-Policy" content="__CONTENT_SECURITY_POLICY__">
   <title>seb.now</title>
   <!--__APP_HEAD__-->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&display=swap" rel="stylesheet">
   <style>
     :root {
       color-scheme: light dark;
@@ -1084,10 +1081,50 @@
       from { transform: translateY(0); opacity: 1; }
       to { transform: translateY(120%); opacity: 0; }
     }
+    /* The storage notice: one small block button at the top of the screen,
+       "🍪 Essential only"; tapping it swipes it off to the right like a
+       swiped card (only fading out for readers who ask for less motion), and
+       the page script removes it when that animation ends. */
+    #cookie-banner {
+      position: fixed;
+      top: calc(env(safe-area-inset-top) + var(--gutter));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.45rem 0.85rem;
+      background: var(--post-bg);
+      color: var(--fg);
+      font: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border-radius: var(--block-radius);
+      cursor: pointer;
+      animation: cookie-banner-in 0.2s ease-out;
+    }
+    /* Its display would otherwise beat the hidden attribute's default
+       display: none, showing it before the script has decided to. */
+    #cookie-banner[hidden] { display: none; }
+    #cookie-banner.leaving { animation: cookie-banner-out 0.32s cubic-bezier(0.5, 0, 0.75, 0) forwards; }
+    @keyframes cookie-banner-in {
+      from { transform: translate(-50%, -0.5rem); opacity: 0; }
+      to { transform: translate(-50%, 0); opacity: 1; }
+    }
+    @keyframes cookie-banner-out {
+      from { transform: translate(-50%, 0) rotate(0); opacity: 1; }
+      to { transform: translate(calc(50vw + 50%), 0) rotate(12deg); opacity: 0; }
+    }
+    @keyframes cookie-banner-fade { to { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) {
+      #cookie-banner { animation: none; }
+      #cookie-banner.leaving { animation-name: cookie-banner-fade; }
+    }
     /* Blocks (theme.css): square, outlined, and extruded down-right with the
        corners joined diagonally. Zero specificity, so a state rule only
        swaps --ink (hover, focus, shared, pressed) or --depth. */
-    :where(#search-input, #reply-composer, .dock-action, .bubble, dialog.overlay, .toast,
+    :where(#search-input, #reply-composer, .dock-action, .bubble, dialog.overlay, .toast, #cookie-banner,
       #inbox-list button, #appearance-list button, #handle-input, #handle-save, #taste-reset,
       .swipe-content .reply-btn, .post-footer .score, .post-footer .vote-down, #reply-send,
       .query-chip, .meta .topic, .post-footer .entity, .tag, #focus-back, #find-sources, .taste-thumb) {
@@ -1095,7 +1132,7 @@
       box-shadow: var(--extrusion);
     }
     /* Small ones: chips and the buttons inside a card, bar or dialog. */
-    :where(#inbox-list button, #appearance-list button, #handle-input, #handle-save, #taste-reset,
+    :where(#cookie-banner, #inbox-list button, #appearance-list button, #handle-input, #handle-save, #taste-reset,
       .swipe-content .reply-btn, .post-footer .score, .post-footer .vote-down, #reply-send,
       .query-chip, .meta .topic, .post-footer .entity, .tag, #focus-back, #find-sources, .taste-thumb) {
       --depth: calc(var(--block-depth) / 2);
@@ -1114,6 +1151,7 @@
        this is the clickjacking defence. */
     html:not(.unframed) body { display: none !important; }
   </style>
+  <!--__FONT_FACES__-->
 </head>
 <body>
   <header>
@@ -1161,6 +1199,7 @@
     </div>
   </header>
   <div id="toast-container" role="status"></div>
+  <button id="cookie-banner" type="button" title="seb.now stores only what it needs to work. No trackers." hidden>🍪 Essential only</button>
   <dialog id="taste-overlay" class="overlay" closedby="any" aria-labelledby="taste-title">
     <div class="overlay-head">
       <p class="overlay-title" id="taste-title">My Algorithm</p>
@@ -5873,6 +5912,50 @@
       replyInput.addEventListener("blur", () => setTimeout(reposition, 350));
     }
 
+    // The storage notice (#cookie-banner). seb.now keeps only what it needs to
+    // work (the session, Appearance picks, the last search, what was seen, the
+    // entity index) and serves its fonts itself, so the one choice is
+    // "Essential only", which is the whole notice. Tapping it swipes it off and stores
+    // its version, so it shows again only when COOKIE_BANNER_VERSION is bumped
+    // (when what the site keeps changes). Without storage it's dismissed for
+    // this visit only. Crawlers never see it.
+    const COOKIE_BANNER_ID = "cookie-banner";
+    const COOKIE_BANNER_STORAGE_KEY = "seb-now-cookie-banner";
+    const COOKIE_BANNER_VERSION = "1";
+    const COOKIE_BANNER_LEAVING_CLASS = "leaving";
+
+    function cookieBannerTaken() {
+      try {
+        return localStorage.getItem(COOKIE_BANNER_STORAGE_KEY) === COOKIE_BANNER_VERSION;
+      } catch {
+        return false;
+      }
+    }
+
+    function rememberCookieBanner() {
+      try {
+        localStorage.setItem(COOKIE_BANNER_STORAGE_KEY, COOKIE_BANNER_VERSION);
+      } catch {
+        // No storage: dismissed for this visit only.
+      }
+    }
+
+    function dismissCookieBanner(banner) {
+      rememberCookieBanner();
+      banner.addEventListener(ANIMATION_END_EVENT, () => banner.remove(), { once: true });
+      banner.classList.add(COOKIE_BANNER_LEAVING_CLASS);
+    }
+
+    function setupCookieBanner() {
+      const banner = document.getElementById(COOKIE_BANNER_ID);
+      if (IS_CRAWLER || cookieBannerTaken()) {
+        banner.remove();
+        return;
+      }
+      banner.hidden = false;
+      banner.addEventListener(CLICK_EVENT, () => dismissCookieBanner(banner), { once: true });
+    }
+
     applyStoredBuiltinStyles();
     applyStoredStyles();
     refreshBuiltinStyles();
@@ -5889,6 +5972,7 @@
     setupReplies();
     setupLinkPage();
     setupViewportPinning();
+    setupCookieBanner();
   </script>
 </body>
 </html>

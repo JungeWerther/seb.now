@@ -10,6 +10,7 @@ from html import escape
 from pathlib import Path
 
 from seb_now.constants import OAUTH_CONSENT_PATH, SUPABASE_JS_INTEGRITY, SUPABASE_JS_URL
+from seb_now.fonts import with_font_faces
 from seb_now.pwa import with_icon_links
 from seb_now.sanitize import page_csp, script_json
 from seb_now.theme import with_theme_css
@@ -17,6 +18,7 @@ from seb_now.theme import with_theme_css
 TEMPLATE_PATH = Path(__file__).parent / "templates" / "consent.html"
 
 
+@with_font_faces
 @with_icon_links
 @with_theme_css
 def render_consent(*, supabase_url: str = "", supabase_anon_key: str = "") -> str:

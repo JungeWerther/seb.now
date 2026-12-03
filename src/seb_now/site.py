@@ -53,6 +53,7 @@ from seb_now.constants import (
     SourceType,
 )
 from seb_now.db_types import Json, Table
+from seb_now.fonts import with_font_faces, write_fonts
 from seb_now.llms import write_llms_txt
 from seb_now.posts import load_posts, write_posts
 from seb_now.pwa import with_app_head, write_pwa
@@ -459,6 +460,7 @@ def compiled_script(path: Path) -> str:
     return code
 
 
+@with_font_faces
 @with_app_head
 @with_theme_css
 def render(
@@ -526,7 +528,7 @@ def write_pages(
     OUTPUT_PATH.write_text(html)
     print(f"wrote {OUTPUT_PATH}")
 
-    for path in write_pwa(OUTPUT_PATH.parent, html):
+    for path in (*write_pwa(OUTPUT_PATH.parent, html), *write_fonts(OUTPUT_PATH.parent)):
         print(f"wrote {path}")
 
     llms_path = write_llms_txt(OUTPUT_PATH.parent, articles)
