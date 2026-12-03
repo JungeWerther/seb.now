@@ -1430,18 +1430,23 @@ every page's `img-src` allows `'self'` for the icons. `with_app_head` fills the
 index's `<!--__APP_HEAD__-->`; `with_icon_links` gives the other pages (posts,
 consent, connect) just the icons. QA: `tests/test_pwa.py`.
 
-**Fonts — nothing goes to a third party, so there's no consent notice.** The
-typeface (Bricolage Grotesque, OFL, `src/seb_now/fonts/`) is served from
-seb.now, not Google Fonts: `seb_now.fonts` copies the woff2 files to
+**Fonts and the storage notice — nothing leaves for a third party before a
+choice.** The typeface (Bricolage Grotesque, OFL, `src/seb_now/fonts/`) is served
+from seb.now, not Google Fonts: `seb_now.fonts` copies the woff2 files to
 `dist/fonts/` (`write_fonts`), and `with_font_faces` fills each page's
 `<!--__FONT_FACES__-->` (after its main `<style>`) with `fonts/fonts.css`'s
 `@font-face` rules and a preload of the Latin file; every CSP's `font-src` is
 `'self'` and `style-src` only `'unsafe-inline'`, so a font CDN can't creep back
-(`tests/test_fonts.py`). Everything the site stores is strictly necessary for it
-to work (session, Appearance picks, the last search, seen links, the entity
-index) and nothing tracks readers, so the site shows no cookie or storage banner.
-**Adding analytics, ads, a tracker or any optional storage or third-party
-request means adding a real consent choice first**, before it runs.
+(`tests/test_fonts.py`). Since everything the site stores is what it needs to
+work (session, Appearance picks, the last search, seen links, the entity
+index), the index's storage notice (`#cookie-banner`) is a single small button,
+**🍪 Essential only**: tapping it swipes it off to the right (fades, under reduced motion),
+and `seb-now-cookie-banner` in localStorage holds `COOKIE_BANNER_VERSION`, so
+it shows again only when that's bumped. **Bump it whenever the site starts
+storing something new or loads anything from a third party that isn't needed
+to work**; anything optional needs a real choice in the notice first, not this
+one button. Crawlers never see it; it's `hidden` in the markup so a returning
+reader never sees it flash.
 
 **ActivityPub proxy — real actor, not a stub.** `fediverse-ingest` above
 only ever *reads* from the fediverse (Mastodon's public REST API).
