@@ -8,7 +8,7 @@ from uuid import uuid4
 
 import pytest
 
-from seb_now import site
+from seb_now import sanitize, site
 from seb_now.constants import (
     ARTICLE_ENTITY_CHIPS,
     ARTICLE_TOPIC_CHIPS,
@@ -893,7 +893,7 @@ def test_compiled_scripts_that_could_close_the_page_script_are_refused(tmp_path:
     path.write_text('const s = "</SCRIPT><script>alert(1)";')
 
     with pytest.raises(ValueError):
-        site.compiled_script(path)
+        sanitize.compiled_script(path)
 
 
 def test_render_loads_the_first_covers_eagerly_and_the_rest_lazily() -> None:

@@ -23,6 +23,10 @@ a `Mapping` or `Cases` table is named `<value>By<Key>` after its key type
 (`spellingBySenseField: Cases<SenseField, …>`); and no if-chain on a value's
 fields where a `Cases` table and `match` would do.
 
+- `src/brand.ts`: which site the page is on (`brandOf`, by host; a www.
+  host is its bare host's) and its name in every `data-brand*` slot
+  (`applyBrand`), plus the site's own manifest. Self-contained, since the
+  consent and connect pages inline it without the prelude.
 - `src/prelude.ts`: what the others build on. `Result<T>` is the
   `{ data, error }` shape supabase-js answers in, so values and failures
   travel together (`Result.map`/`chain`/`unwrapOr`; a lazy value is

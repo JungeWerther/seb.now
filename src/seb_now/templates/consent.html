@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light dark">
   <meta http-equiv="Content-Security-Policy" content="__CONTENT_SECURITY_POLICY__">
   <meta name="referrer" content="no-referrer">
-  <title>Connect an app — seb.now</title>
+  <title data-brand-template="Connect an app — {name}">Connect an app — __BRAND_NAME__</title>
   <!--__ICON_LINKS__-->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -54,11 +54,11 @@
   </style>
 </head>
 <body>
-  <a class="back" href="/">&larr; seb.now</a>
+  <a class="back" href="/">&larr; <span data-brand="name">__BRAND_NAME__</span></a>
   <h1>Connect an app</h1>
   <p id="status">Loading…</p>
   <div id="request" hidden>
-    <p><strong id="client-name"></strong> wants to use seb.now as you. It will be able to:</p>
+    <p><strong id="client-name"></strong> wants to use <span data-brand="name">__BRAND_NAME__</span> as you. It will be able to:</p>
     <ul>
       <li>read your feed, ranked by your taste</li>
       <li>vote on links for you</li>
@@ -70,7 +70,10 @@
     </div>
   </div>
   <script type="module">
-    if (window.top !== window.self) throw new Error("seb.now doesn't run inside a frame");
+    if (window.top !== window.self) throw new Error("this page doesn't run inside a frame");
+    __BRAND_JS__
+    const SITE_BRAND = brandOf(__SITE_BRANDS__, location.hostname);
+    applyBrand(SITE_BRAND);
     document.documentElement.classList.add("unframed");
     // supabase-js's UMD build, a classic script that sets window.supabase,
     // added from here so the rest of this script runs while it downloads.
@@ -105,7 +108,7 @@
     // web URL is followed.
     function followRedirect(value) {
       if (parseHttpUrl(value)) location.assign(value);
-      else show("The app's return address isn't a web address, so seb.now won't open it.");
+      else show(`The app's return address isn't a web address, so ${SITE_BRAND.name} won't open it.`);
     }
 
     // Same account as the feed: this browser's session, anonymous unless
@@ -139,7 +142,7 @@
 
     async function start() {
       if (!authorizationId) {
-        show("An app asking to connect to seb.now opens this page. There's no request here to answer.");
+        show(`An app asking to connect to ${SITE_BRAND.name} opens this page. There's no request here to answer.`);
         return;
       }
       const client = await supabaseReady;
