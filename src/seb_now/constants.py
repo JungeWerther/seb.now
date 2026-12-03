@@ -163,6 +163,13 @@ BRAND_NAME_PLACEHOLDER = "__BRAND_NAME__"
 BRAND_HEAD_PLACEHOLDER = "__BRAND_HEAD__"
 BRAND_TAIL_PLACEHOLDER = "__BRAND_TAIL__"
 BRAND_ORIGIN_PLACEHOLDER = "__BRAND_ORIGIN__"
+# The wordmark dot's SVG display: shown only when the name has a part after it.
+BRAND_DOT_DISPLAY_PLACEHOLDER = "__BRAND_DOT_DISPLAY__"
+BRAND_DOT_SHOWN = "inline"
+BRAND_DOT_HIDDEN = "none"
+# Pages fill brand placeholders only in markup, never inside a script
+# (whose hash the CSP already holds).
+SCRIPT_ELEMENT_PATTERN = r"(<script\b[^>]*>.*?</script>)"
 BRAND_JS_PLACEHOLDER = "__BRAND_JS__"
 SITE_BRANDS_PLACEHOLDER = "__SITE_BRANDS__"
 SERVICE_WORKER_PATH = "sw.js"

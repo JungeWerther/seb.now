@@ -19,6 +19,7 @@ them after the CSP hash has been taken changes nothing it covers.
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -31,6 +32,9 @@ from pathlib import Path
 
 from seb_now.auth import get_unauthenticated_client
 from seb_now.constants import (
+    BRAND_DOT_DISPLAY_PLACEHOLDER,
+    BRAND_DOT_HIDDEN,
+    BRAND_DOT_SHOWN,
     BRAND_HEAD_PLACEHOLDER,
     BRAND_JS_PLACEHOLDER,
     BRAND_NAME_PLACEHOLDER,
@@ -39,6 +43,7 @@ from seb_now.constants import (
     BRAND_WORDMARK_SEPARATOR,
     FEDIVERSE_HOST_FUNCTION,
     MANIFESTS_DIR,
+    SCRIPT_ELEMENT_PATTERN,
     SITE_BRANDS_PLACEHOLDER,
     SITE_HOST_ENV,
     SITE_ORIGIN_SCHEME,
@@ -146,7 +151,25 @@ def brand_fills(brand: Brand) -> Mapping[str, str]:
         BRAND_HEAD_PLACEHOLDER: escape(brand.head),
         BRAND_TAIL_PLACEHOLDER: escape(brand.tail),
         BRAND_ORIGIN_PLACEHOLDER: escape(brand.origin),
+        BRAND_DOT_DISPLAY_PLACEHOLDER: BRAND_DOT_SHOWN if brand.tail else BRAND_DOT_HIDDEN,
     }
+
+
+SCRIPT_ELEMENT = re.compile(SCRIPT_ELEMENT_PATTERN, re.DOTALL | re.IGNORECASE)
+
+
+def fill_markup(page: str, fills: Mapping[str, str]) -> str:
+    """`page` with every placeholder filled outside its scripts.
+
+    The scripts are already hashed into the CSP, and a script's data (a site's
+    name in `__SITE_BRANDS__`, say) may itself spell a placeholder, so they're
+    left exactly as they are.
+    """
+
+    def filled(part: str) -> str:
+        return reduce(lambda text, fill: text.replace(*fill), fills.items(), part)
+
+    return "".join(part if index % 2 else filled(part) for index, part in enumerate(SCRIPT_ELEMENT.split(page)))
 
 
 def brand_script_fills() -> Mapping[str, str]:
@@ -162,8 +185,6 @@ def with_brand[**P](render: Callable[P, str]) -> Callable[P, str]:
 
     @wraps(render)
     def rendered(*args: P.args, **kwargs: P.kwargs) -> str:
-        return reduce(
-            lambda page, fill: page.replace(*fill), brand_fills(current_brand()).items(), render(*args, **kwargs)
-        )
+        return fill_markup(render(*args, **kwargs), brand_fills(current_brand()))
 
     return rendered

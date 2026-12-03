@@ -72,3 +72,17 @@ test("a host no site serves keeps the default's manifest", () => {
   applyBrand({ site_id: "", name: "localhost", hosts: ["localhost"] }, page([manifest]));
   assert.equal(manifest.attributes.href, "/manifest.json");
 });
+
+test("a name is put in literally, never read as a replacement pattern", () => {
+  const title = element({ "data-brand-template": "{name}" });
+  applyBrand({ site_id: "x", name: "$&.dev", hosts: ["x.test"] }, page([title]));
+  assert.equal(title.textContent, "$&.dev");
+});
+
+test("the wordmark's dot shows only when the name has a part after it", () => {
+  const dot = element({ "data-brand-shown": "tail", display: "inline" });
+  applyBrand({ site_id: "x", name: "plain", hosts: ["x.test"] }, page([dot]));
+  assert.equal(dot.attributes.display, "none");
+  applyBrand(SEB, page([dot]));
+  assert.equal(dot.attributes.display, "inline");
+});

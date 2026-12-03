@@ -1,5 +1,8 @@
 """Which site the pages are built for, and where its name goes on them (brand.py)."""
 
+import base64
+import hashlib
+import html
 import json
 import re
 from collections.abc import Callable
@@ -191,3 +194,28 @@ def test_each_site_gets_its_own_manifest_and_the_default_the_plain_one(tmp_path:
     assert json.loads((tmp_path / "manifest.json").read_text())["name"] == "openfeed.dev"
     assert json.loads((tmp_path / SEB_NOW.manifest_path).read_text())["name"] == "seb.now"
     assert json.loads((tmp_path / OPENFEED.manifest_path).read_text())["short_name"] == "openfeed.dev"
+
+
+MODULE_SCRIPT = re.compile(r'<script type="module">(.*?)</script>', re.DOTALL)
+CSP = re.compile(r'http-equiv="Content-Security-Policy" content="([^"]*)"')
+
+
+@pytest.mark.parametrize("render_page", [lambda: render([]), render_consent, render_connect])
+def test_a_name_spelling_a_placeholder_leaves_the_hashed_script_alone(render_page: Callable[[], str]) -> None:
+    sly = Brand(site_id="x", name="__BRAND_NAME__.x", hosts=("x.test",))
+    with site_brands(Brands(default=SEB_NOW, sites=(SEB_NOW, sly))):
+        page = render_page()
+    script = MODULE_SCRIPT.search(page)
+    csp = CSP.search(page)
+    assert script and csp
+    digest = base64.b64encode(hashlib.sha256(script.group(1).encode()).digest()).decode()
+    assert f"'sha256-{digest}'" in html.unescape(csp.group(1))
+    assert '"name": "__BRAND_NAME__.x"' in script.group(1)
+
+
+@pytest.mark.parametrize(("name", "display"), [("openfeed.dev", "inline"), ("plain", "none"), (".dev", "none")])
+def test_the_wordmark_dot_shows_only_when_the_name_splits(name: str, display: str) -> None:
+    site = Brand(site_id="x", name=name, hosts=("x.test",))
+    with site_brands(Brands(default=site, sites=(site,))):
+        page = render([])
+    assert f'<tspan fill="var(--positive)" display="{display}" data-brand-shown="tail">' in page

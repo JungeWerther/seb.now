@@ -15,19 +15,28 @@ const BRAND_HREF = "href";
 const BRAND_CONTENT = "content";
 const BRAND_LABEL = "aria-label";
 const BRAND_WWW = /^www\./;
+const BRAND_DISPLAY = "display";
+const BRAND_SHOWN = "inline";
+const BRAND_NOT_SHOWN = "none";
 const brandFieldOf = (fields, value) => Object.hasOwn(fields, value) ? fields[value] : BRAND_NO_VALUE;
 // data-brand="name|head|tail": the text is that field.
 // data-brand-template="Connect an app — {name}": the text is the template filled.
 // data-brand-content / data-brand-label="name": that attribute is the field.
+// data-brand-shown="tail": shown only when that field isn't empty (the
+// wordmark's dot, for a name with nothing after it).
 const BRAND_BINDINGS = [
     { selector: "[data-brand]", attribute: "data-brand",
         fill: (element, value, fields) => { element.textContent = brandFieldOf(fields, value); } },
     { selector: "[data-brand-template]", attribute: "data-brand-template",
-        fill: (element, value, fields) => { element.textContent = value.replace(BRAND_NAME_SLOT, fields.name); } },
+        fill: (element, value, fields) => { element.textContent = value.replace(BRAND_NAME_SLOT, () => fields.name); } },
     { selector: "[data-brand-content]", attribute: "data-brand-content",
         fill: (element, value, fields) => { element.setAttribute(BRAND_CONTENT, brandFieldOf(fields, value)); } },
     { selector: "[data-brand-label]", attribute: "data-brand-label",
         fill: (element, value, fields) => { element.setAttribute(BRAND_LABEL, brandFieldOf(fields, value)); } },
+    { selector: "[data-brand-shown]", attribute: "data-brand-shown",
+        fill: (element, value, fields) => {
+            element.setAttribute(BRAND_DISPLAY, brandFieldOf(fields, value) ? BRAND_SHOWN : BRAND_NOT_SHOWN);
+        } },
 ];
 // The site serving `hostname` (a www. host is its bare host's), else the default.
 function brandOf(brands, hostname) {
