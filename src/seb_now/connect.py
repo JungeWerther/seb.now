@@ -11,9 +11,11 @@ nonce, it lists this account's connected devices, each revocable.
 
 from __future__ import annotations
 
+from functools import reduce
 from html import escape
 from pathlib import Path
 
+from seb_now.brand import brand_script_fills, with_brand
 from seb_now.constants import CONNECT_PATH, SUPABASE_JS_INTEGRITY, SUPABASE_JS_URL
 from seb_now.pwa import with_icon_links
 from seb_now.sanitize import page_csp, script_json
@@ -22,10 +24,11 @@ from seb_now.theme import with_theme_css
 TEMPLATE_PATH = Path(__file__).parent / "templates" / "connect.html"
 
 
+@with_brand
 @with_icon_links
 @with_theme_css
 def render_connect(*, supabase_url: str = "", supabase_anon_key: str = "") -> str:
-    html = TEMPLATE_PATH.read_text()
+    html = reduce(lambda page, fill: page.replace(*fill), brand_script_fills().items(), TEMPLATE_PATH.read_text())
     html = html.replace("__SUPABASE_URL__", script_json(supabase_url))
     html = html.replace("__SUPABASE_ANON_KEY__", script_json(supabase_anon_key))
     html = html.replace("__SUPABASE_JS_URL__", script_json(SUPABASE_JS_URL))

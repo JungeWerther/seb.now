@@ -13,6 +13,7 @@ import base64
 import hashlib
 import json
 import re
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import markdown
@@ -98,3 +99,15 @@ def page_csp(html: str, supabase_url: str, *, installable: bool = False) -> str:
         worker_src=own_origin,
         manifest_src=own_origin,
     )
+
+
+def compiled_script(path: Path) -> str:
+    """A compiled frontend script to inline into the page's module script.
+
+    It's our own code, not data, but it must still not be able to close the
+    `<script>` it lands in.
+    """
+    code = path.read_text()
+    if "</script" in code.lower():
+        raise ValueError(f"{path} contains </script and can't be inlined")
+    return code

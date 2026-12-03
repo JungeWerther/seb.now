@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light dark">
   <meta http-equiv="Content-Security-Policy" content="__CONTENT_SECURITY_POLICY__">
   <meta name="referrer" content="no-referrer">
-  <title>Connect the follow extension — seb.now</title>
+  <title data-brand-template="Connect the follow extension — {name}">Connect the follow extension — __BRAND_NAME__</title>
   <!--__ICON_LINKS__-->
   <style>
     /*__THEME_CSS__*/
@@ -49,7 +49,7 @@
   </style>
 </head>
 <body>
-  <a class="back" href="/">&larr; seb.now</a>
+  <a class="back" href="/">&larr; <span data-brand="name">__BRAND_NAME__</span></a>
   <h1>Connect the follow extension</h1>
   <p id="status">Loading…</p>
   <div id="pairing" class="card" hidden>
@@ -66,7 +66,10 @@
     <li><span><strong class="label"></strong><br><span class="fine state"></span></span><button type="button">Revoke</button></li>
   </template>
   <script type="module">
-    if (window.top !== window.self) throw new Error("seb.now doesn't run inside a frame");
+    if (window.top !== window.self) throw new Error("this page doesn't run inside a frame");
+    __BRAND_JS__
+    const SITE_BRAND = brandOf(__SITE_BRANDS__, location.hostname);
+    applyBrand(SITE_BRAND);
     document.documentElement.classList.add("unframed");
     const supabaseReady = new Promise((resolve, reject) => {
       const script = document.createElement("script");
@@ -177,7 +180,7 @@
         return;
       }
       if (!data?.length) {
-        show("No devices are connected. Press Connect in the seb.now follow extension to add one.");
+        show(`No devices are connected. Press Connect in the ${SITE_BRAND.name} follow extension to add one.`);
         return;
       }
       show("");

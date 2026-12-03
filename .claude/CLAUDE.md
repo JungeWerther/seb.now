@@ -921,9 +921,31 @@ it marks exactly the ones it showed read. Deploy `activitypub` only after this
 migration has applied, since it now writes `in_reply_to_id`.
 
 **Wordmark.** The header's SVG wordmark has its `viewBox` trimmed to the
-glyphs; its ink (`--brand-ink-height`, lifted by `--brand-ink-offset`) is
-centred in the header with `--header-brand-gap` above and below it, and the
-menu icon is centred vertically. There's no tagline.
+glyphs (`fitWordmark`, once the typeface is in, whichever site's name it
+holds; the text is anchored at its right end); its ink (`--brand-ink-height`,
+lifted by `--brand-ink-offset`) is centred in the header with
+`--header-brand-gap` above and below it, and the menu icon is centred
+vertically. There's no tagline.
+
+**Which site a page is for — `seb_now.brand`, `frontend/src/brand.ts`.** One
+build serves every host in `site_hosts` (`site_brands` view, SEB-101), so a
+page is built for one site, the default, and its script switches to the site
+of the host it was opened on before the page shows (the body is hidden until
+the script marks it unframed, so the default never flashes). What runs no
+script (link previews, search results, `llms.txt`, post pages) reads the
+default: the site serving `SITE_HOST` (the DO build's environment), else the
+one serving `fediverse_host()`. A page marks where the name goes twice: a
+placeholder the build fills (`__BRAND_NAME__`, `__BRAND_HEAD__`/`__BRAND_TAIL__`
+for the wordmark, the name split at its last dot, `__BRAND_ORIGIN__`; filled by
+`with_brand`, after the CSP hash, so never inside a script, which
+`tests/test_brand.py` checks) and a `data-brand*` attribute the page script
+fills (`data-brand="name|head|tail"`, `data-brand-template="… {name}"`,
+`data-brand-content`, `data-brand-label`). The index, consent and connect
+scripts inline `brand.js` and every site (`__SITE_BRANDS__`); each site also
+gets its own manifest, `manifests/<site id>.json`, which the page links on that
+site's hosts (`manifest.json` is the default's). No page names a site in its
+own text: `tests/test_brand.py` builds every page for openfeed.dev and fails on
+a "seb.now" outside scripts, styles and comments.
 
 **Replies.** `public.replies` (`link_id`, `author_id` → `profiles`,
 `body`, `created_at`): publicly readable; only a real account
