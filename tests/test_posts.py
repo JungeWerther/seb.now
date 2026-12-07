@@ -57,7 +57,7 @@ def test_render_post_includes_title_og_tags_and_body() -> None:
     assert 'property="og:title" content="A Test Post"' in html
     assert 'property="og:image" content="https://example.com/cover.jpg"' in html
     assert "<h1>Heading</h1>" in html
-    assert 'href="https://seb.now/"' in html
+    assert '<a class="back" href="/">&larr; seb.now</a>' in html
 
 
 def test_render_post_shows_cover_image_above_title_when_present() -> None:

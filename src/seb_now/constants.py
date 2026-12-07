@@ -142,12 +142,36 @@ REPLY_ICON_SIZE = 16
 EAGER_COVERS = 2
 
 # pwa.py — the installable app: dist/manifest.json, the icons and dist/sw.js.
-APP_NAME = "seb.now"
 APP_DESCRIPTION = "Links worth reading, ranked by your own taste."
 APP_START_URL = "/"
 APP_DISPLAY = "standalone"
 APP_CATEGORY = "news"
 MANIFEST_PATH = "manifest.json"
+# brand.py — one manifest per site under this folder (named by site id), which
+# the page script links to on that site's hosts; manifest.json is the default's.
+MANIFESTS_DIR = "manifests"
+
+# brand.py — which site the pages are built for and what names it on them.
+# The default site is the one serving SITE_HOST (the build's environment),
+# else the one serving fediverse_host(). Placeholders sit outside scripts; the
+# wordmark is the name split at its last dot ("openfeed" accent-dot "dev").
+SITE_HOST_ENV = "SITE_HOST"
+FEDIVERSE_HOST_FUNCTION = "fediverse_host"
+SITE_ORIGIN_SCHEME = "https://"
+BRAND_WORDMARK_SEPARATOR = "."
+BRAND_NAME_PLACEHOLDER = "__BRAND_NAME__"
+BRAND_HEAD_PLACEHOLDER = "__BRAND_HEAD__"
+BRAND_TAIL_PLACEHOLDER = "__BRAND_TAIL__"
+BRAND_ORIGIN_PLACEHOLDER = "__BRAND_ORIGIN__"
+# The wordmark dot's SVG display: shown only when the name has a part after it.
+BRAND_DOT_DISPLAY_PLACEHOLDER = "__BRAND_DOT_DISPLAY__"
+BRAND_DOT_SHOWN = "inline"
+BRAND_DOT_HIDDEN = "none"
+# Pages fill brand placeholders only in markup, never inside a script
+# (whose hash the CSP already holds).
+SCRIPT_ELEMENT_PATTERN = r"(<script\b[^>]*>.*?</script>)"
+BRAND_JS_PLACEHOLDER = "__BRAND_JS__"
+SITE_BRANDS_PLACEHOLDER = "__SITE_BRANDS__"
 SERVICE_WORKER_PATH = "sw.js"
 FAVICON_SVG_PATH = "favicon.svg"
 # PNG icons, by edge in pixels: the two sizes Android needs to install, and

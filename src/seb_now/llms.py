@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Protocol
 from urllib.parse import quote
 
+from seb_now.brand import with_brand
 from seb_now.constants import LLMS_TXT_LINKS_HEADING, LLMS_TXT_NOTE_SEPARATOR, LLMS_TXT_PATH
 
 TEMPLATE_PATH = Path(__file__).parent / "templates" / "llms.txt"
@@ -66,6 +67,7 @@ def link_line(article: Linkable) -> str:
     return f"{link}: {link_text(note)}" if note else link
 
 
+@with_brand
 def render_llms_txt(articles: Iterable[Linkable]) -> str:
     lines = tuple(map(link_line, articles))
     links = "\n".join((f"## {LLMS_TXT_LINKS_HEADING}", "", *lines)) + "\n" if lines else ""

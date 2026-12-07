@@ -31,15 +31,16 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+from seb_now.brand import Brand, current_brand, current_brands
 from seb_now.constants import (
     APP_CATEGORY,
     APP_DESCRIPTION,
     APP_DISPLAY,
-    APP_NAME,
     APP_START_URL,
     APPLE_ICON_SCALE,
     APPLE_TOUCH_ICON_PATH,
     APPLE_TOUCH_ICON_SIZE,
+    BRAND_NAME_PLACEHOLDER,
     FAVICON_SVG_PATH,
     GOOGLE_FONTS_FILE_ORIGIN,
     GOOGLE_FONTS_STYLESHEET_ORIGIN,
@@ -244,11 +245,11 @@ def favicon_svg(palette: Palette) -> str:
     )
 
 
-def manifest(palette: Palette) -> dict[str, object]:
+def manifest(palette: Palette, brand: Brand) -> dict[str, object]:
     return {
         "id": APP_START_URL,
-        "name": APP_NAME,
-        "short_name": APP_NAME,
+        "name": brand.name,
+        "short_name": brand.name,
         "description": APP_DESCRIPTION,
         "start_url": APP_START_URL,
         "scope": APP_START_URL,
@@ -308,7 +309,7 @@ def app_head(palette: Palette) -> str:
         f'  <meta name="theme-color" media="(prefers-color-scheme: light)" content="{escape(palette.page)}">\n'
         f'  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="{escape(palette.page_dark)}">\n'
         f'  <meta name="mobile-web-app-capable" content="yes">\n'
-        f'  <meta name="apple-mobile-web-app-title" content="{escape(APP_NAME)}">\n'
+        f'  <meta name="apple-mobile-web-app-title" content="{BRAND_NAME_PLACEHOLDER}" data-brand-content="name">\n'
         f"  {icon_links()}"
     )
 
@@ -335,6 +336,7 @@ with_icon_links = _filling(ICON_LINKS_PLACEHOLDER, icon_links)
 
 
 def _write(path: Path, content: str) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content)
     return path
 
@@ -344,12 +346,17 @@ def _save(path: Path, image: Image.Image) -> Path:
     return path
 
 
+def _manifest_json(palette: Palette, brand: Brand) -> str:
+    return json.dumps(manifest(palette, brand), indent=2) + "\n"
+
+
 def write_pwa(output_dir: Path, index_html: str) -> list[Path]:
     """The manifest, icons and service worker, next to the index page."""
     palette = current_palette()
     return [
         *(_save(output_dir / icon.path, draw_icon(icon, palette)) for icon in (*icons(), apple_touch_icon())),
         _write(output_dir / FAVICON_SVG_PATH, favicon_svg(palette)),
-        _write(output_dir / MANIFEST_PATH, json.dumps(manifest(palette), indent=2) + "\n"),
+        _write(output_dir / MANIFEST_PATH, _manifest_json(palette, current_brand())),
+        *(_write(output_dir / brand.manifest_path, _manifest_json(palette, brand)) for brand in current_brands().sites),
         _write(output_dir / SERVICE_WORKER_PATH, service_worker(index_html, INDEX_TEMPLATE_PATH.read_text())),
     ]

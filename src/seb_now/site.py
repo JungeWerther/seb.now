@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import NamedTuple, TypedDict
 
 from seb_now.auth import get_unauthenticated_client
+from seb_now.brand import brand_script_fills, load_brands, site_brands, with_brand
 from seb_now.connect import write_connect
 from seb_now.consent import write_consent
 from seb_now.constants import (
@@ -57,7 +58,7 @@ from seb_now.llms import write_llms_txt
 from seb_now.posts import load_posts, write_posts
 from seb_now.pwa import with_app_head, write_pwa
 from seb_now.rows import select, validated
-from seb_now.sanitize import page_csp, safe_http_url, script_json
+from seb_now.sanitize import compiled_script, page_csp, safe_http_url, script_json
 from seb_now.source_type import classify_source, display_domain, favicon_host
 from seb_now.styles import css_declarations, style_model
 from seb_now.theme import style_tokens, with_theme_css
@@ -447,18 +448,7 @@ def _render_skeletons() -> str:
     return "".join(f"\n{row}" for _ in range(FEED_SKELETON_ROWS))
 
 
-def compiled_script(path: Path) -> str:
-    """A compiled frontend script to inline into the page's module script.
-
-    It's our own code, not data, but it must still not be able to close the
-    `<script>` it lands in.
-    """
-    code = path.read_text()
-    if "</script" in code.lower():
-        raise ValueError(f"{path} contains </script and can't be inlined")
-    return code
-
-
+@with_brand
 @with_app_head
 @with_theme_css
 def render(
@@ -483,6 +473,7 @@ def render(
         FILTER_JS_PLACEHOLDER: compiled_script(FILTER_JS_PATH),
         SENSES_JS_PLACEHOLDER: compiled_script(SENSES_JS_PATH),
         STYLES_JS_PLACEHOLDER: compiled_script(STYLES_JS_PATH),
+        **brand_script_fills(),
         SUPABASE_URL_PLACEHOLDER: script_json(supabase_url),
         SUPABASE_ANON_KEY_PLACEHOLDER: script_json(supabase_anon_key),
         FEED_PAGE_SIZE_PLACEHOLDER: script_json(FEED_PAGE_SIZE),
@@ -506,8 +497,9 @@ def main() -> None:
     supabase_url = os.environ["SUPABASE_URL"]
     supabase_anon_key = os.environ["SUPABASE_ANON_KEY"]
     articles = build_articles(load_feed(), load_domain_source_types())
-    # Every page carries the built-in styles' values after the theme's defaults.
-    with style_tokens(style_tokens_css(load_builtin_styles())):
+    # Every page carries the built-in styles' values after the theme's defaults,
+    # and is built for the default site.
+    with style_tokens(style_tokens_css(load_builtin_styles())), site_brands(load_brands()):
         write_pages(
             articles,
             supabase_url=supabase_url,

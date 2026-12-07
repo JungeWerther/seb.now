@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <meta http-equiv="Content-Security-Policy" content="__CONTENT_SECURITY_POLICY__">
-  <title>seb.now</title>
+  <title data-brand-template="{name}">__BRAND_NAME__</title>
   <!--__APP_HEAD__-->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1152,9 +1152,9 @@
         </ul>
       </div>
       <h1 class="brand">
-        <svg class="wordmark" viewBox="64.5 0 107 34" role="img" aria-label="seb.now" xmlns="http://www.w3.org/2000/svg">
+        <svg class="wordmark" viewBox="64.5 0 107 34" role="img" aria-label="__BRAND_NAME__" data-brand-label="name" xmlns="http://www.w3.org/2000/svg">
           <text x="172" y="25" text-anchor="end" font-family="'Bricolage Grotesque', sans-serif" font-size="27" font-weight="700">
-            <tspan fill="var(--fg)">seb</tspan><tspan fill="var(--positive)"><animate attributeName="opacity" values="1;0.35;1" dur="2.4s" repeatCount="indefinite"/>.</tspan><tspan fill="var(--fg)" font-weight="400" opacity="0.85">now</tspan>
+            <tspan fill="var(--fg)" data-brand="head">__BRAND_HEAD__</tspan><tspan fill="var(--positive)" display="__BRAND_DOT_DISPLAY__" data-brand-shown="tail"><animate attributeName="opacity" values="1;0.35;1" dur="2.4s" repeatCount="indefinite"/>.</tspan><tspan fill="var(--fg)" font-weight="400" opacity="0.85" data-brand="tail">__BRAND_TAIL__</tspan>
           </text>
         </svg>
       </h1>
@@ -1283,8 +1283,28 @@
     </div>
   </div>
   <script type="module">
-    if (window.top !== window.self) throw new Error("seb.now doesn't run inside a frame");
+    if (window.top !== window.self) throw new Error("this page doesn't run inside a frame");
+    // The site of the host this page was opened on, named on the page before
+    // it shows (brand.ts, inlined here; the build filled in the default's).
+    __BRAND_JS__
+    const SITE_BRANDS = __SITE_BRANDS__;
+    applyBrand(brandOf(SITE_BRANDS, location.hostname));
     document.documentElement.classList.add("unframed");
+    // The wordmark's viewBox trimmed to its glyphs once the typeface is in,
+    // whichever site's name it holds. The text is anchored at its right end,
+    // so only the box's left edge and width move; its top and height stay.
+    const WORDMARK_SELECTOR = "h1.brand .wordmark";
+    const WORDMARK_TEXT = "text";
+    const WORDMARK_VIEW_BOX = "viewBox";
+    const WORDMARK_VIEW_BOX_SEPARATOR = " ";
+    function fitWordmark() {
+      const wordmark = document.querySelector(WORDMARK_SELECTOR);
+      const glyphs = wordmark?.querySelector(WORDMARK_TEXT)?.getBBox();
+      if (!wordmark || !glyphs?.width) return;
+      const [, top, , height] = wordmark.getAttribute(WORDMARK_VIEW_BOX).split(WORDMARK_VIEW_BOX_SEPARATOR);
+      wordmark.setAttribute(WORDMARK_VIEW_BOX, [glyphs.x, top, glyphs.width, height].join(WORDMARK_VIEW_BOX_SEPARATOR));
+    }
+    document.fonts.ready.then(fitWordmark);
 
     // Compiled from frontend/src/*.ts (tsc, see frontend/README.md); site.py
     // inlines it here. Result, Mapping and match (prelude.ts); Filter,

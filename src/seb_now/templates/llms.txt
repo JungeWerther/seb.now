@@ -1,4 +1,4 @@
-# seb.now
+# __BRAND_NAME__
 
 > An open link feed: posts from followed YouTube channels, Mastodon accounts, web and event feeds, and Hacker News, tagged with the topics they're about and the entities they mention, ranked by readers' votes.
 
@@ -16,14 +16,14 @@ Agents read the feed through the MCP server rather than this page. Every post, t
 List the tools:
 
 ```sh
-curl -s https://seb.now/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+curl -s __BRAND_ORIGIN__/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
 
 Call one:
 
 ```sh
-curl -s https://seb.now/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+curl -s __BRAND_ORIGIN__/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_feed","arguments":{"limit":10}}}'
 ```
 

@@ -14,13 +14,14 @@ from pathlib import Path
 from typing import TypedDict
 
 from seb_now.auth import get_unauthenticated_client
+from seb_now.brand import current_brand, with_brand
+from seb_now.constants import BRAND_NAME_PLACEHOLDER
 from seb_now.db_types import Table
 from seb_now.pwa import with_icon_links
 from seb_now.rows import select, validated
 from seb_now.sanitize import content_security_policy, is_safe_slug, render_markdown, safe_http_url
 from seb_now.theme import with_theme_css
 
-SITE_URL = "https://seb.now"
 MARKDOWN_EXTENSIONS = ["extra", "sane_lists"]
 # Post pages run no script at all.
 POST_CSP = content_security_policy(script_src=[], connect_src=[])
@@ -46,7 +47,7 @@ class Post:
 
     @property
     def url(self) -> str:
-        return f"{SITE_URL}/posts/{self.slug}/"
+        return f"{current_brand().origin}/posts/{self.slug}/"
 
 
 def post_from_link(link: PostRow) -> Post | None:
@@ -78,6 +79,7 @@ def load_posts() -> list[Post]:
     return [post for link in validated(PostRow, response.data) if (post := post_from_link(link))]
 
 
+@with_brand
 @with_icon_links
 @with_theme_css
 def render_post(post: Post) -> str:
@@ -90,7 +92,7 @@ def render_post(post: Post) -> str:
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <meta http-equiv="Content-Security-Policy" content="{escape(POST_CSP)}">
-  <title>{escape(post.title)} — seb.now</title>
+  <title>{escape(post.title)} — {BRAND_NAME_PLACEHOLDER}</title>
   <!--__ICON_LINKS__-->
   <meta name="description" content="{escape(post.description)}">
   <meta property="og:type" content="article">
@@ -134,7 +136,7 @@ def render_post(post: Post) -> str:
   </style>
 </head>
 <body>
-  <a class="back" href="{SITE_URL}/">&larr; seb.now</a>
+  <a class="back" href="/">&larr; {BRAND_NAME_PLACEHOLDER}</a>
   {cover_tag}
   <h1>{escape(post.title)}</h1>
   <p class="byline">{escape(post.date)}</p>

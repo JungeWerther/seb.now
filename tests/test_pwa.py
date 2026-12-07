@@ -7,6 +7,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from seb_now.brand import current_brand
 from seb_now.connect import render_connect
 from seb_now.consent import render_consent
 from seb_now.constants import ICON_SIZE_LARGE, ICON_SIZE_SMALL, MASKABLE_SCALE, SUPABASE_JS_URL
@@ -65,7 +66,7 @@ def test_the_manifest_is_installable_and_coloured_by_the_palette(tmp_path: Path)
 
 def test_each_png_icon_has_its_declared_size(tmp_path: Path) -> None:
     _, files = _built(tmp_path)
-    for icon in manifest(current_palette())["icons"]:  # type: ignore[attr-defined]
+    for icon in manifest(current_palette(), current_brand())["icons"]:  # type: ignore[attr-defined]
         if icon["type"] == "image/png":
             width, height = icon["sizes"].split("x")
             assert Image.open(files[icon["src"].lstrip("/")]).size == (int(width), int(height))
@@ -130,6 +131,6 @@ def test_other_pages_get_icons_but_no_worker_or_manifest() -> None:
     post = Post(slug="hello", title="Hello", date="2026-11-21", description="", image=None, body_html="<p>hi</p>")
     for page in (render_consent(), render_connect(), render_post(post)):
         assert '<link rel="icon" href="/favicon.svg"' in page
-        assert "manifest" not in page
+        assert '<link rel="manifest"' not in page
         assert "worker-src" not in page
         assert "<!--__ICON_LINKS__-->" not in page
