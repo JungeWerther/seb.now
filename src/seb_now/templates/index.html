@@ -1029,12 +1029,18 @@
     .article-row a { flex: 1; min-width: 0; overflow-wrap: anywhere; text-decoration: none; color: inherit; }
     .article-row a:hover { text-decoration: underline; }
     .article-row a.visited { color: var(--muted); }
+    /* Shrinks to the room the domain line leaves, so a long topic name ends
+       in an ellipsis instead of running past the row, which clips it. */
     .meta .topics {
       display: flex;
       gap: 0.25rem;
-      flex-shrink: 0;
+      flex: 0 1 auto;
+      min-width: 0;
     }
     .meta .topic {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
       font-size: 0.65rem;
       line-height: 1.4;
       padding: 0 0.45rem;
@@ -1105,6 +1111,9 @@
        above). The slot gives up its right edge to the extrusion, since the row
        clips. */
     .post-swipe { box-shadow: var(--extrusion); margin-right: var(--block-depth); margin-bottom: var(--block-depth); }
+    /* Blocks flush with the row's right edge give up their extrusion's width
+       the same way: the last topic chip and the reply button. */
+    :where(.meta .topic:last-child, .swipe-content .reply-btn) { margin-right: var(--depth); }
     /* A picked style's button is an accent block, extrusion included. */
     #appearance-list button[aria-pressed="true"] { --ink: var(--positive); }
     /* The focused post's black band: blocks there are drawn in the dark ink. */
