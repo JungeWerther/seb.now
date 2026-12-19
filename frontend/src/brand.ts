@@ -6,7 +6,9 @@
 // flashes on another site's host. Self-contained: the consent and connect
 // pages inline it without the prelude.
 
-interface Brand { readonly site_id: string; readonly name: string; readonly hosts: readonly string[] }
+// `accounts`: the site opens real accounts (sign-in), true for a site no one
+// owns (openfeed.dev); an owned site (seb.now) is its owner's and offers none.
+interface Brand { readonly site_id: string; readonly name: string; readonly hosts: readonly string[]; readonly accounts: boolean }
 interface Brands { readonly fallback: Brand; readonly sites: readonly Brand[] }
 type BrandField = "name" | "head" | "tail";
 type BrandFields = Readonly<Record<BrandField, string>>;

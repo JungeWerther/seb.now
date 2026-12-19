@@ -825,6 +825,21 @@ fills empty ones from the anonymous one). It refuses while
 needs its `account_columns` row** or merges stop. The anonymous user is deleted
 at the end.
 
+**Signing in with GitHub** (SEB-106, `frontend/src/accounts.ts`). Only a site
+no one owns opens accounts (`site_brands.owner_id` null: openfeed.dev; seb.now
+is owned and offers no sign-in), read at build time into each site's
+`accounts` (`seb_now.brand`, brand.ts). There, My Profile offers "Sign in with
+GitHub" to an anonymous session: `linkIdentity` links GitHub to the reader's
+own anonymous user, so nothing moves. When that GitHub account already has a
+user, Supabase sends the reader back with `identity_already_exists`; the page
+then signs in to that user (`signInWithOAuth`) and folds the anonymous session
+into it with `account-merge`, the anonymous token waiting in sessionStorage
+across the redirect. Back on the page, My Profile opens with the GitHub login
+as a suggested handle. Needs, in the dashboards: a GitHub OAuth app (callback
+the project's `/auth/v1/callback`), the GitHub provider on, Manual Linking on,
+and the openfeed.dev hosts in the auth Redirect URLs. Consent
+(`account_consents`) isn't recorded yet: there is no privacy policy page.
+
 Client-fetched articles are built by
 cloning `<template id="article-template">`, which `site.py` renders with the
 same `_render_article` as the pre-rendered ones, so there's one copy of the

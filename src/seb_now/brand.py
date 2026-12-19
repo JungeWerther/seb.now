@@ -62,6 +62,9 @@ class Brand:
     site_id: str
     name: str
     hosts: tuple[str, ...]
+    # Whether the site opens real accounts (sign-in): a site no one owns
+    # does (openfeed.dev); an owned one (seb.now) is its owner's and doesn't.
+    accounts: bool = False
 
     @property
     def head(self) -> str:
@@ -84,7 +87,7 @@ class Brand:
 
     def script_value(self) -> dict[str, object]:
         """What the page script reads (brand.ts's `Brand`)."""
-        return {"site_id": self.site_id, "name": self.name, "hosts": list(self.hosts)}
+        return {"site_id": self.site_id, "name": self.name, "hosts": list(self.hosts), "accounts": self.accounts}
 
     @classmethod
     def unnamed(cls, host: str) -> Brand:
@@ -108,7 +111,12 @@ def brands_from(rows: Iterable[SiteBrandsRow], default_host: str) -> Brands:
         key=lambda row: (row["site_id"], not row["is_primary"], row["host"]),
     )
     sites = tuple(
-        Brand(site_id=site_id, name=group[0]["name"] or "", hosts=tuple(row["host"] or "" for row in group))
+        Brand(
+            site_id=site_id,
+            name=group[0]["name"] or "",
+            hosts=tuple(row["host"] or "" for row in group),
+            accounts=group[0]["owner_id"] is None,
+        )
         for site_id, group in ((key, list(group)) for key, group in groupby(complete, key=itemgetter("site_id")))
     )
     default = next((brand for brand in sites if default_host in brand.hosts), Brand.unnamed(default_host))
