@@ -1360,6 +1360,24 @@ pending for that account; `status` goes `pending` → `followed`/`dismissed` wit
 skill reads the inbox, checks the feeds and identity links (through pg_net), and
 adds sources once the reader confirms.
 
+**Article text for the Bend project — `content-read`**
+(`20261219190000_content_read.sql`, SEB-109). The Bend project (a separate,
+private Supabase project) finds evidence for its claims in seb.now's article
+text, without holding seb.now's `service_role` key: the **`content-read`** Edge
+Function (`verify_jwt` off) accepts one bearer token, Vault
+`content-read-token` here and `seb-now-content-token` in Bend's Vault (same
+value; rotate by updating both), compared in constant time. It only reads,
+through two fixed functions whose execute only `service_role` has:
+`public.content_search(q, max_results)` (websearch syntax over
+`link_content.fts`, a stored generated `tsvector` of the page text, English,
+French and `simple`, accent-folded like `links.fts`, GIN-indexed; best
+`ts_rank_cd` first) and `public.content_by_ids(ids)`. `POST {"q", "limit"}` or
+`{"link_ids": [...]}` → `{count, articles: [{link_id, url, title, created_at,
+lang, text[, rank]}]}`, text cut at `CONTENT_READ.MAX_TEXT_CHARS`. The chain is
+`_shared/content_read.ts` with its effects injected (`content_read_test.ts`).
+Deploy with `supabase functions deploy content-read --project-ref
+yoxrhqlzsqwfjmsjpari --no-verify-jwt` once the migration has applied.
+
 **Hosting — DigitalOcean.** The site is meant to ship as a static
 site (no server framework — see the architecture discussion for why:
 Supabase's auto-generated REST API + `supabase-js` + RLS covers reads,

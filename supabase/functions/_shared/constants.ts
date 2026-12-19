@@ -243,6 +243,19 @@ export const MCP = Object.freeze({
 
 // follow-intake: pages the follow browser extension sends, staged in
 // public.follow_inbox for /follow (_shared/follow_intake.ts).
+// content-read: article text for the Bend project (its claims' evidence), behind its own token.
+export const CONTENT_READ = Object.freeze({
+  // Vault: the one token this endpoint accepts, and nothing else does.
+  TOKEN_SECRET: "content-read-token",
+  MAX_BODY_BYTES: 8_192,
+  MAX_QUERY_LENGTH: 200,
+  DEFAULT_RESULTS: 10,
+  MAX_RESULTS: 50,
+  MAX_LINK_IDS: 50,
+  // a page's text is cut here; seb.now's longest is about 42,000 characters
+  MAX_TEXT_CHARS: 50_000,
+});
+
 export const FOLLOW_INTAKE = Object.freeze({
   // Refused before parsing: the signals are a few kilobytes at most.
   MAX_BODY_BYTES: 65_536,
