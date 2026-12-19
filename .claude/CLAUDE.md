@@ -834,8 +834,14 @@ own anonymous user, so nothing moves. When that GitHub account already has a
 user, Supabase sends the reader back with `identity_already_exists`; the page
 then signs in to that user (`signInWithOAuth`) and folds the anonymous session
 into it with `account-merge`, the anonymous token waiting in sessionStorage
-across the redirect. Back on the page, My Profile opens with the GitHub login
-as a suggested handle. Needs, in the dashboards: a GitHub OAuth app (callback
+across the redirect. Each step keeps the anonymous session's tokens, since
+supabase-js drops its session when Supabase sends the reader back with any
+other error: the page restores it rather than starting a new anonymous user. A
+failed merge stays stored and is retried on the next load (up to
+`SIGN_IN_MERGE_ATTEMPTS`), and `pendingSession` waits for the step to finish,
+so the feed never reads votes from before the merge. Back on the page, My
+Profile opens with the GitHub login as a suggested handle, and this browser's
+Appearance picks become the account's for the types it has none for. Needs, in the dashboards: a GitHub OAuth app (callback
 the project's `/auth/v1/callback`), the GitHub provider on, Manual Linking on,
 and the openfeed.dev hosts in the auth Redirect URLs. Consent
 (`account_consents`) isn't recorded yet: there is no privacy policy page.

@@ -21,6 +21,9 @@ const SIGN_IN_BAD_PENDING = "sign-in state isn't readable";
 const SIGN_IN_NO_SESSION = "no session to sign in from";
 const SIGN_IN_REFUSED = "sign-in was refused";
 const SIGN_IN_STILL_ANONYMOUS = "back from GitHub, but not signed in";
+// How many loads try to fold the anonymous session in before giving up (its
+// access token expires, so retrying forever would never succeed).
+const SIGN_IN_MERGE_ATTEMPTS = 3;
 // GitHub's login, made a handle (profiles_handle_format: ^[a-z0-9_]{1,30}$).
 const HANDLE_MAX_LENGTH = 30;
 const HANDLE_NOT_ALLOWED = /[^a-z0-9_]+/g;
@@ -46,14 +49,22 @@ function redirectError(place) {
     return found?.get(SIGN_IN_ERROR_CODE) ?? found?.get(SIGN_IN_ERROR_DESCRIPTION) ?? SIGN_IN_NO_ERROR;
 }
 const providerRedirect = (deps) => ({ provider: SIGN_IN_PROVIDER, options: { redirectTo: deps.returnTo } });
-const remember = (deps, pending) => {
-    deps.store.setItem(SIGN_IN_PENDING_KEY, JSON.stringify(pending));
+// Storage can be there and still throw (a quota, a private mode), so every
+// use of it is a Result.
+const stored = (use) => {
+    try {
+        return Result.ok(use());
+    }
+    catch (error) {
+        return Result.fail(typeof error === "object" && error !== null ? error : new Error(String(error)));
+    }
 };
-// What waits in the store, taken out of it: one return per step.
-function takePending(store) {
-    const raw = store.getItem(SIGN_IN_PENDING_KEY);
-    store.removeItem(SIGN_IN_PENDING_KEY);
-    return raw === null ? Result.ok(null) : pendingFrom(parsedJson(raw));
+const remember = (deps, pending) => stored(() => { deps.store.setItem(SIGN_IN_PENDING_KEY, JSON.stringify(pending)); return null; });
+const forget = (deps) => stored(() => { deps.store.removeItem(SIGN_IN_PENDING_KEY); return null; });
+// What waits in the store, if anything. It stays there until its step is done.
+function readPending(deps) {
+    const raw = stored(() => deps.store.getItem(SIGN_IN_PENDING_KEY));
+    return Result.isOk(raw) ? (raw.data === null ? Result.ok(null) : pendingFrom(parsedJson(raw.data))) : raw;
 }
 const parsedJson = (text) => {
     try {
@@ -63,61 +74,99 @@ const parsedJson = (text) => {
         return null;
     }
 };
-// The stored value, if it is one of the steps (a token to merge is a string).
+const isTokens = (value) => typeof value === "object" && value !== null && "access_token" in value && "refresh_token" in value
+    && typeof value.access_token === "string" && typeof value.refresh_token === "string";
+// The stored value, if it is one of the steps with the anonymous session's tokens.
 const PENDING_FIELDS = ["link", "merge"];
-const pendingFrom = (value) => typeof value === "object" && value !== null && PENDING_FIELDS.some((field) => field in value)
-    && (!("merge" in value) || typeof value.merge === "string")
+const pendingFrom = (value) => typeof value === "object" && value !== null
+    && (("link" in value && isTokens(value.link))
+        || ("merge" in value && isTokens(value.merge) && "attempts" in value && typeof value.attempts === "number"))
     ? Result.ok(value)
     : Result.fail(new Error(SIGN_IN_BAD_PENDING));
 const currentSession = async (client) => {
     const { data, error } = await client.auth.getSession();
     return error ? Result.fail(error) : data.session ? Result.ok(data.session) : Result.fail(new Error(SIGN_IN_NO_SESSION));
 };
+const tokensOf = (session) => ({ access_token: session.access_token, refresh_token: session.refresh_token });
 // Signed in only once the session is a real account's: a load that comes
 // back still anonymous (the reader backed out of GitHub) isn't one.
 const signedIn = (session) => session.user.is_anonymous === false
     ? Result.ok({ signedIn: { handle: suggestedHandle(session.user) } })
     : Result.fail(new Error(SIGN_IN_STILL_ANONYMOUS));
-const failedWith = (code) => Result.fail(new Error(code || SIGN_IN_REFUSED));
+// supabase-js drops the session it had when Supabase sends the reader back
+// with an error (other than identity_already_exists). Without this the page
+// would start a new anonymous user, and the reader's votes would be out of
+// reach: so the anonymous session comes back from the tokens kept for it.
+async function failedWith(deps, code, anonymous) {
+    const { data } = await deps.client.auth.getSession();
+    if (data.session === null)
+        await deps.client.auth.setSession(anonymous);
+    return Result.fail(new Error(code || SIGN_IN_REFUSED));
+}
 // Leaving for GitHub: the error, if supabase-js couldn't start the redirect.
 const redirected = async (call) => {
     const { error } = await call;
     return error ? Result.fail(error) : Result.ok(SIGNIN_REDIRECTING);
 };
 // The reader's GitHub already has a user: sign in to it, keeping this
-// browser's anonymous token to fold in once back.
-const switchToAccount = (deps) => Result.chain(currentSession(deps.client), (session) => {
-    remember(deps, { merge: session.access_token });
-    return redirected(deps.client.auth.signInWithOAuth(providerRedirect(deps)));
-});
+// browser's anonymous tokens to fold in once back.
+const switchToAccount = (deps, anonymous) => Result.chain(Promise.resolve(remember(deps, { merge: anonymous, attempts: 0 })), () => redirected(deps.client.auth.signInWithOAuth(providerRedirect(deps))));
 // Back from linking: signed in, or switching to the user GitHub already has.
+// Either way the link step is over.
 const afterLinkBySignInError = {
     [SIGN_IN_NO_ERROR]: (deps) => Result.chain(currentSession(deps.client), signedIn),
     [SIGN_IN_IDENTITY_TAKEN]: switchToAccount,
 };
 // Back from signing in to the account: fold the anonymous session in, then
-// it is signed in. A failed merge still leaves the reader signed in, so it is
-// reported but doesn't undo anything.
-const mergeInto = (deps, anonymousToken) => Result.chain(currentSession(deps.client), async (session) => {
-    const { error } = await deps.client.functions.invoke(SIGN_IN_MERGE_FUNCTION, { body: { anonymous_token: anonymousToken } });
-    return error ? Result.fail(error) : signedIn(session);
+// it is signed in. The step stays stored until the merge has gone through, so
+// a load that fails tries again on the next one, up to SIGN_IN_MERGE_ATTEMPTS.
+// A failed merge still leaves the reader signed in, so nothing is undone.
+const mergeInto = (deps, anonymous, attempts) => Result.chain(currentSession(deps.client), async (session) => {
+    const { error } = await deps.client.functions.invoke(SIGN_IN_MERGE_FUNCTION, { body: { anonymous_token: anonymous.access_token } });
+    if (!error) {
+        forget(deps);
+        return signedIn(session);
+    }
+    const tried = attempts + 1;
+    if (tried < SIGN_IN_MERGE_ATTEMPTS)
+        remember(deps, { merge: anonymous, attempts: tried });
+    else
+        forget(deps);
+    return Result.fail(error);
 });
 const afterReturnByPendingStep = {
-    link: () => (deps, error) => (afterLinkBySignInError[error] ?? (() => Promise.resolve(failedWith(error))))(deps),
-    merge: ({ merge }) => (deps, error) => (error ? Promise.resolve(failedWith(error)) : mergeInto(deps, merge)),
+    link: ({ link }) => (deps, error) => {
+        forget(deps);
+        return (afterLinkBySignInError[error] ?? ((d) => failedWith(d, error, link)))(deps, link);
+    },
+    merge: ({ merge, attempts }) => (deps, error) => {
+        if (!error)
+            return mergeInto(deps, merge, attempts);
+        forget(deps);
+        return failedWith(deps, error, merge);
+    },
 };
-// Start: link GitHub to the reader's own (anonymous) user.
+// Start: link GitHub to the reader's own (anonymous) user, keeping its tokens
+// in case Supabase sends the reader back without a session.
 function startSignIn(deps) {
-    remember(deps, { link: true });
-    return Result.settle(redirected(deps.client.auth.linkIdentity(providerRedirect(deps)))).then((result) => {
+    return Result.settle(Result.chain(currentSession(deps.client), (session) => Result.chain(Promise.resolve(remember(deps, { link: tokensOf(session) })), async () => {
+        const result = await redirected(deps.client.auth.linkIdentity(providerRedirect(deps)));
         if (!Result.isOk(result))
-            deps.store.removeItem(SIGN_IN_PENDING_KEY);
+            forget(deps);
         return result;
-    });
+    })));
 }
 // On every load: the step a sign-in under way has reached, if any.
 function finishSignIn(deps, place) {
-    return Result.settle(Result.chain(Promise.resolve(takePending(deps.store)), (pending) => pending === null ? Result.ok(SIGNIN_IDLE) : match(afterReturnByPendingStep, pending)(deps, redirectError(place))));
+    return Result.settle(Result.chain(Promise.resolve(readPending(deps)), (pending) => {
+        if (pending === null)
+            return Result.ok(SIGNIN_IDLE);
+        return match(afterReturnByPendingStep, pending)(deps, redirectError(place));
+    })).then((result) => {
+        if (!Result.isOk(result) && result.error instanceof Error && result.error.message === SIGN_IN_BAD_PENDING)
+            forget(deps);
+        return result;
+    });
 }
 // Whether to offer sign-in: on a site that opens accounts, to an anonymous session.
 const offersSignIn = (accounts, session) => accounts && session !== null && session.user.is_anonymous === true;

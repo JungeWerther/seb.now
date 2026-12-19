@@ -2129,7 +2129,20 @@
       });
     }
 
-    const pendingSession = ensureSession();
+    // A sign-in under way (accounts.ts) finishes before anything reads the
+    // session: back from GitHub the session may be the account's, a merge may
+    // still have to move this browser's votes into it, or the anonymous one may
+    // need restoring. With nothing under way this is one sessionStorage read.
+    // sessionStorage carries a step across the redirect; without it (some
+    // private modes throw) sign-in isn't offered.
+    const signInStore = (() => { try { return window.sessionStorage; } catch { return null; } })();
+    const signInDeps = async () =>
+      ({ client: await supabaseReady, store: signInStore, returnTo: location.origin + location.pathname });
+    const SIGN_IN_SKIPPED = { data: { idle: true }, error: null };
+    const signInFinished = !signInStore || IS_CRAWLER
+      ? Promise.resolve(SIGN_IN_SKIPPED)
+      : signInDeps().then((deps) => finishSignIn(deps, SIGN_IN_ARRIVAL));
+    const pendingSession = signInFinished.then(ensureSession);
 
     // Wires up articles just added to the list: swipe, replies, and the
     // viewer's own votes (their downvoted links are dropped). Scores and
@@ -3900,16 +3913,12 @@
     const PROFILE_OVERLAY = "profile-overlay";
     const SIGN_IN_LEAVING = "Opening GitHub…";
     const SIGN_IN_FAILED = "Signing in didn't go through. Try again?";
+    const SIGN_IN_MERGE_PENDING = "Signed in, but this browser's votes haven't moved over yet. Reload to try again.";
     const SIGN_IN_DONE = "Signed in with GitHub. Pick your handle and save it.";
     const SIGN_IN_NO_ADDRESS = "";
     const SIGN_IN_ERROR_LOG = "sign-in failed";
     const HANDLE_INPUT = "handle-input";
     const PROFILE_STATUS = "profile-status";
-    // sessionStorage carries a step across the redirect; without it (some
-    // private modes throw) sign-in isn't offered.
-    const signInStore = (() => { try { return window.sessionStorage; } catch { return null; } })();
-    const signInDeps = async () =>
-      ({ client: await supabaseReady, store: signInStore, returnTo: location.origin + location.pathname });
 
     function showSignIn(session) {
       document.getElementById(SIGN_IN_SECTION).hidden =
@@ -3921,7 +3930,10 @@
     const afterSignInByDoneField = {
       idle: () => undefined,
       redirecting: () => undefined,
-      signedIn: ({ signedIn }) => openProfile(SIGN_IN_DONE, signedIn.handle),
+      signedIn: ({ signedIn }) => {
+        adoptBrowserStylePicks();
+        openProfile(SIGN_IN_DONE, signedIn.handle);
+      },
     };
 
     async function openProfile(message, handle) {
@@ -3948,12 +3960,13 @@
         button.disabled = false;
         status.textContent = SIGN_IN_FAILED;
       });
-      if (!signInStore || IS_CRAWLER) return;
-      const result = await finishSignIn(await signInDeps(), SIGN_IN_ARRIVAL);
+      const result = await signInFinished;
       if (!Result.isOk(result)) {
         console.error(SIGN_IN_ERROR_LOG, result.error);
         history.replaceState(history.state, SIGN_IN_NO_ADDRESS, location.pathname);
-        openProfile(SIGN_IN_FAILED);
+        // Signed in all the same, only this browser's votes didn't move over yet.
+        const signedInAnyway = (await pendingSession)?.user.is_anonymous === false;
+        openProfile(signedInAnyway ? SIGN_IN_MERGE_PENDING : SIGN_IN_FAILED);
         return;
       }
       match(afterSignInByDoneField, result.data);
@@ -4390,6 +4403,20 @@
       Object.values(choices).forEach((choice) => withStoredChoice(choice, ({ schema }) => clearStyle(schema)));
       current.forEach(({ row }) => applyStyle(row.kinds.schema, row.style));
       setStyleChoices(Object.fromEntries([...current].map(([path, { row, account }]) => [path, styleChoice(row, account)])));
+    }
+
+    // Just signed in: this browser's picks become the account's for every type
+    // the account has none for (an anonymous session couldn't save them), so
+    // they follow it to other devices. The account's own picks win.
+    async function adoptBrowserStylePicks() {
+      const { account } = await fetchStylePicks([]);
+      if (account === null) return;
+      const held = new Set(account.map((row) => row.kind_path));
+      Object.entries(styleChoices)
+        .filter(([typePath, choice]) => !held.has(typePath) && !choice?.account && choice?.id)
+        .forEach(([typePath, choice]) => queueStylePick(typePath, choice.id));
+      await stylePickSaves;
+      refreshStoredStyles();
     }
 
     // A type's choices: Default (null), then each of its styles.
