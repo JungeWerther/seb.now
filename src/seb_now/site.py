@@ -73,6 +73,8 @@ FILTER_JS_PATH = TEMPLATES_DIR / "filter.js"
 SENSES_JS_PATH = TEMPLATES_DIR / "senses.js"
 # Compiled from frontend/src/styles.ts the same way.
 STYLES_JS_PATH = TEMPLATES_DIR / "styles.js"
+# Compiled from frontend/src/accounts.ts the same way.
+ACCOUNTS_JS_PATH = TEMPLATES_DIR / "accounts.js"
 OUTPUT_PATH = Path(__file__).parent.parent.parent / "dist" / "index.html"
 
 ARTICLES_PLACEHOLDER = "<!--ARTICLES-->"
@@ -94,6 +96,7 @@ PRELUDE_JS_PLACEHOLDER = "__PRELUDE_JS__"
 FILTER_JS_PLACEHOLDER = "__FILTER_JS__"
 SENSES_JS_PLACEHOLDER = "__SENSES_JS__"
 STYLES_JS_PLACEHOLDER = "__STYLES_JS__"
+ACCOUNTS_JS_PLACEHOLDER = "__ACCOUNTS_JS__"
 
 # Lucide icon bodies (24x24 viewBox), drawn by _lucide at each use's size.
 TRASH_ICON = (
@@ -473,6 +476,7 @@ def render(
         FILTER_JS_PLACEHOLDER: compiled_script(FILTER_JS_PATH),
         SENSES_JS_PLACEHOLDER: compiled_script(SENSES_JS_PATH),
         STYLES_JS_PLACEHOLDER: compiled_script(STYLES_JS_PATH),
+        ACCOUNTS_JS_PLACEHOLDER: compiled_script(ACCOUNTS_JS_PATH),
         **brand_script_fills(),
         SUPABASE_URL_PLACEHOLDER: script_json(supabase_url),
         SUPABASE_ANON_KEY_PLACEHOLDER: script_json(supabase_anon_key),

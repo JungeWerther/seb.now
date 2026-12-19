@@ -960,3 +960,12 @@ def test_the_page_skips_its_anonymous_session_for_the_crawlers_it_is_given() -> 
 
 def test_without_crawler_tokens_every_visitor_gets_a_session() -> None:
     assert "const CRAWLER_AGENT_TOKENS = [];" in render([])
+
+
+def test_render_inlines_sign_in_and_tells_the_page_which_sites_open_accounts() -> None:
+    html = render([])
+
+    assert "__ACCOUNTS_JS__" not in html
+    assert "function finishSignIn(" in html
+    assert 'id="sign-in" hidden' in html
+    assert '"accounts": true' in html or '"accounts":true' in html

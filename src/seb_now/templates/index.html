@@ -489,6 +489,30 @@
     #handle-save:disabled { opacity: 0.5; cursor: default; }
     #profile-hint { font-size: 0.8rem; color: var(--muted); margin: 0.5rem 0 0; }
     #profile-status { font-size: 0.8rem; color: var(--muted); min-height: 1.2em; margin: 0.4rem 0 0; }
+    /* Sign in (accounts.ts): only on a site that opens accounts, to an anonymous session. */
+    #sign-in { margin: 0 0 1.1rem; }
+    #sign-in[hidden] { display: none; }
+    #sign-in-lead, #sign-in-status { font-size: 0.8rem; color: var(--muted); margin: 0 0 0.6rem; }
+    #sign-in-status { min-height: 1.2em; margin: 0.4rem 0 0; }
+    #sign-in-github {
+      font: inherit;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.45rem 1rem;
+      border-radius: var(--block-radius);
+      background: var(--positive);
+      color: var(--bg);
+      cursor: pointer;
+    }
+    /* A small block (the :where lists above), in a rule of its own. */
+    :where(#sign-in-github) {
+      border: var(--block-edge);
+      box-shadow: var(--extrusion);
+      --depth: calc(var(--block-depth) / 2);
+    }
+    #sign-in-github svg { width: 1.1rem; height: 1.1rem; }
+    #sign-in-github:disabled { opacity: 0.5; cursor: default; }
     /* Unread notifications: a dot on the menu icon and on the Inbox bubble. */
     #menu-btn { position: relative; }
     .unread-dot {
@@ -1189,6 +1213,11 @@
       <p class="overlay-title" id="profile-title">My Profile</p>
       <button class="overlay-close" aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
+    <div id="sign-in" hidden>
+      <p id="sign-in-lead">Sign in to reply, keep your handle and take your picks to other devices. Your votes and picks here stay yours.</p>
+      <button type="button" id="sign-in-github"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>Sign in with GitHub</button>
+      <p id="sign-in-status"></p>
+    </div>
     <label for="handle-input">Handle</label>
     <div class="row">
       <input id="handle-input" type="text" placeholder="pick a handle" maxlength="30" pattern="[a-z0-9_]{1,30}" autocapitalize="none" autocomplete="off" spellcheck="false">
@@ -1288,7 +1317,11 @@
     // it shows (brand.ts, inlined here; the build filled in the default's).
     __BRAND_JS__
     const SITE_BRANDS = __SITE_BRANDS__;
-    applyBrand(brandOf(SITE_BRANDS, location.hostname));
+    const CURRENT_SITE = brandOf(SITE_BRANDS, location.hostname);
+    applyBrand(CURRENT_SITE);
+    // Where Supabase sent the reader back from GitHub, read before supabase-js
+    // takes the session out of the address (accounts.ts's finishSignIn).
+    const SIGN_IN_ARRIVAL = { hash: location.hash, search: location.search };
     document.documentElement.classList.add("unframed");
     // The wordmark's viewBox trimmed to its glyphs once the typeface is in,
     // whichever site's name it holds. The text is anchored at its right end,
@@ -1310,11 +1343,13 @@
     // inlines it here. Result, Mapping and match (prelude.ts); Filter,
     // filterKey, nextFilterCursor, memoize...; then lexicon, claimNames,
     // senseLabel (what typed words name, senses.ts); styleDeclarations,
-    // styleProperties (a style's tokens as custom properties, styles.ts).
+    // styleProperties (a style's tokens as custom properties, styles.ts);
+    // startSignIn, finishSignIn, offersSignIn (signing in, accounts.ts).
     __PRELUDE_JS__
     __FILTER_JS__
     __SENSES_JS__
     __STYLES_JS__
+    __ACCOUNTS_JS__
 
     // Loaded without blocking the rest of this script, so swiping and the
     // other UI work while supabase-js is still downloading.
@@ -2094,7 +2129,20 @@
       });
     }
 
-    const pendingSession = ensureSession();
+    // A sign-in under way (accounts.ts) finishes before anything reads the
+    // session: back from GitHub the session may be the account's, a merge may
+    // still have to move this browser's votes into it, or the anonymous one may
+    // need restoring. With nothing under way this is one sessionStorage read.
+    // sessionStorage carries a step across the redirect; without it (some
+    // private modes throw) sign-in isn't offered.
+    const signInStore = (() => { try { return window.sessionStorage; } catch { return null; } })();
+    const signInDeps = async () =>
+      ({ client: await supabaseReady, store: signInStore, returnTo: location.origin + location.pathname });
+    const SIGN_IN_SKIPPED = { data: { idle: true }, error: null };
+    const signInFinished = !signInStore || IS_CRAWLER
+      ? Promise.resolve(SIGN_IN_SKIPPED)
+      : signInDeps().then((deps) => finishSignIn(deps, SIGN_IN_ARRIVAL));
+    const pendingSession = signInFinished.then(ensureSession);
 
     // Wires up articles just added to the list: swipe, replies, and the
     // viewer's own votes (their downvoted links are dropped). Scores and
@@ -3848,11 +3896,80 @@
       const status = document.getElementById("profile-status");
       status.textContent = "";
       const session = await pendingSession;
+      showSignIn(session);
       if (!session) return;
       const { data } = await (await supabaseReady)
         .from("profiles").select("handle").eq("id", session.user.id).single();
       input.value = data?.handle ?? "";
       showFediverseName(input.value);
+    }
+
+    // Signing in with GitHub (accounts.ts): offered in My Profile on a site
+    // that opens accounts, to an anonymous session. Each step leaves for
+    // GitHub and comes back to this page, which finishes it on load.
+    const SIGN_IN_SECTION = "sign-in";
+    const SIGN_IN_BUTTON = "sign-in-github";
+    const SIGN_IN_STATUS = "sign-in-status";
+    const PROFILE_OVERLAY = "profile-overlay";
+    const SIGN_IN_LEAVING = "Opening GitHub…";
+    const SIGN_IN_FAILED = "Signing in didn't go through. Try again?";
+    const SIGN_IN_MERGE_PENDING = "Signed in, but this browser's votes haven't moved over yet. Reload to try again.";
+    const SIGN_IN_DONE = "Signed in with GitHub. Pick your handle and save it.";
+    const SIGN_IN_NO_ADDRESS = "";
+    const SIGN_IN_ERROR_LOG = "sign-in failed";
+    const HANDLE_INPUT = "handle-input";
+    const PROFILE_STATUS = "profile-status";
+
+    function showSignIn(session) {
+      document.getElementById(SIGN_IN_SECTION).hidden =
+        !(signInStore && offersSignIn(Boolean(CURRENT_SITE.accounts), session));
+    }
+
+    // Once back: My Profile opens on the handle (GitHub's login suggested
+    // when there's none yet), or says the sign-in failed.
+    const afterSignInByDoneField = {
+      idle: () => undefined,
+      redirecting: () => undefined,
+      signedIn: ({ signedIn }) => {
+        adoptBrowserStylePicks();
+        openProfile(SIGN_IN_DONE, signedIn.handle);
+      },
+    };
+
+    async function openProfile(message, handle) {
+      document.getElementById(PROFILE_OVERLAY).showModal();
+      await loadProfile();
+      const input = document.getElementById(HANDLE_INPUT);
+      if (handle && !input.value) {
+        input.value = handle;
+        showFediverseName(handle);
+      }
+      document.getElementById(SIGN_IN_STATUS).textContent = message;
+      document.getElementById(PROFILE_STATUS).textContent = message;
+    }
+
+    async function setupSignIn() {
+      const button = document.getElementById(SIGN_IN_BUTTON);
+      const status = document.getElementById(SIGN_IN_STATUS);
+      button.addEventListener(CLICK_EVENT, async () => {
+        button.disabled = true;
+        status.textContent = SIGN_IN_LEAVING;
+        const result = await startSignIn(await signInDeps());
+        if (Result.isOk(result)) return;
+        console.error(SIGN_IN_ERROR_LOG, result.error);
+        button.disabled = false;
+        status.textContent = SIGN_IN_FAILED;
+      });
+      const result = await signInFinished;
+      if (!Result.isOk(result)) {
+        console.error(SIGN_IN_ERROR_LOG, result.error);
+        history.replaceState(history.state, SIGN_IN_NO_ADDRESS, location.pathname);
+        // Signed in all the same, only this browser's votes didn't move over yet.
+        const signedInAnyway = (await pendingSession)?.user.is_anonymous === false;
+        openProfile(signedInAnyway ? SIGN_IN_MERGE_PENDING : SIGN_IN_FAILED);
+        return;
+      }
+      match(afterSignInByDoneField, result.data);
     }
 
     // Must match the profiles_handle_format check.
@@ -4286,6 +4403,20 @@
       Object.values(choices).forEach((choice) => withStoredChoice(choice, ({ schema }) => clearStyle(schema)));
       current.forEach(({ row }) => applyStyle(row.kinds.schema, row.style));
       setStyleChoices(Object.fromEntries([...current].map(([path, { row, account }]) => [path, styleChoice(row, account)])));
+    }
+
+    // Just signed in: this browser's picks become the account's for every type
+    // the account has none for (an anonymous session couldn't save them), so
+    // they follow it to other devices. The account's own picks win.
+    async function adoptBrowserStylePicks() {
+      const { account } = await fetchStylePicks([]);
+      if (account === null) return;
+      const held = new Set(account.map((row) => row.kind_path));
+      Object.entries(styleChoices)
+        .filter(([typePath, choice]) => !held.has(typePath) && !choice?.account && choice?.id)
+        .forEach(([typePath, choice]) => queueStylePick(typePath, choice.id));
+      await stylePickSaves;
+      refreshStoredStyles();
     }
 
     // A type's choices: Default (null), then each of its styles.
@@ -5907,6 +6038,7 @@
     setupEntityIndex();
     setupDockActions();
     setupReplies();
+    setupSignIn();
     setupLinkPage();
     setupViewportPinning();
   </script>

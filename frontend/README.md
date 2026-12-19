@@ -48,6 +48,16 @@ fields where a `Cases` table and `match` would do.
   schema (`acceptsByTokenField`, `acceptsByPrimitiveType`) before the page
   sets it; `styleProperties` lists a type's properties, to clear them.
 
+- `src/accounts.ts`: signing in with GitHub on a site that opens accounts
+  (`offersSignIn`; brand.ts's `accounts`, true for a site no one owns).
+  `startSignIn` links GitHub to the reader's anonymous user; `finishSignIn`,
+  run on every load, finishes the step waiting in sessionStorage: signed in
+  (with the GitHub login as a suggested handle, `handleSuggestion`), or, when
+  GitHub already has a user (`identity_already_exists`), signing in to it and
+  folding this browser's anonymous session in with `account-merge`. The
+  supabase-js calls are passed in, so `test/accounts.test.mjs` runs every
+  path with a stand-in.
+
 - `src/sw/sw.ts`: the service worker, the one file that isn't inlined into the
   page. It has its own config (`src/sw/tsconfig.json`, the WebWorker lib, no
   DOM), is built and type-checked by the same scripts, and compiles to

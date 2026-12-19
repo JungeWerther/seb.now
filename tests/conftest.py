@@ -8,7 +8,10 @@ from seb_now.brand import Brand, Brands, site_brands
 
 SEB_NOW = Brand(site_id="00000000-0000-4000-8000-000000000001", name="seb.now", hosts=("seb.now", "www.seb.now"))
 OPENFEED = Brand(
-    site_id="00000000-0000-4000-8000-000000000002", name="openfeed.dev", hosts=("openfeed.dev", "www.openfeed.dev")
+    site_id="00000000-0000-4000-8000-000000000002",
+    name="openfeed.dev",
+    hosts=("openfeed.dev", "www.openfeed.dev"),
+    accounts=True,
 )
 
 

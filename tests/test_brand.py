@@ -40,23 +40,25 @@ NOT_SHOWN = re.compile(r"<script\b.*?</script>|<style\b.*?</style>|<!--.*?-->", 
 POST = Post(slug="hello", title="Hello", date="2026-12-03", description="", image=None, body_html="<p>hi</p>")
 
 
-def _row(host: str, site_id: str, name: str, *, primary: bool) -> SiteBrandsRow:
+def _row(host: str, site_id: str, name: str, *, primary: bool, owner: str | None = None) -> SiteBrandsRow:
     return {
         "host": host,
         "is_primary": primary,
         "site_id": site_id,
         "name": name,
-        "owner_id": None,
+        "owner_id": owner,
         "icon_path": None,
         "banner_path": None,
     }
 
 
+SEB = "00000000-0000-4000-8000-0000000000aa"
+
 ROWS = [
     _row("www.openfeed.dev", "b", "openfeed.dev", primary=False),
-    _row("seb.now", "a", "seb.now", primary=True),
+    _row("seb.now", "a", "seb.now", primary=True, owner=SEB),
     _row("openfeed.dev", "b", "openfeed.dev", primary=True),
-    _row("www.seb.now", "a", "seb.now", primary=False),
+    _row("www.seb.now", "a", "seb.now", primary=False, owner=SEB),
 ]
 
 
@@ -64,10 +66,18 @@ def test_each_site_comes_once_with_its_primary_host_first() -> None:
     brands = brands_from(ROWS, "openfeed.dev")
     assert brands.sites == (
         Brand(site_id="a", name="seb.now", hosts=("seb.now", "www.seb.now")),
-        Brand(site_id="b", name="openfeed.dev", hosts=("openfeed.dev", "www.openfeed.dev")),
+        Brand(site_id="b", name="openfeed.dev", hosts=("openfeed.dev", "www.openfeed.dev"), accounts=True),
     )
     assert brands.default.name == "openfeed.dev"
     assert brands.default.origin == "https://openfeed.dev"
+
+
+def test_only_a_site_no_one_owns_opens_accounts() -> None:
+    by_name = {brand.name: brand for brand in brands_from(ROWS, "openfeed.dev").sites}
+    assert by_name["openfeed.dev"].accounts
+    assert not by_name["seb.now"].accounts
+    assert by_name["openfeed.dev"].script_value()["accounts"] is True
+    assert not brands_from([], "example.test").default.accounts
 
 
 def test_the_default_is_the_site_serving_the_default_host_by_any_of_its_hosts() -> None:
