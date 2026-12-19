@@ -505,6 +505,12 @@
       color: var(--bg);
       cursor: pointer;
     }
+    /* A small block (the :where lists above), in a rule of its own. */
+    :where(#sign-in-github) {
+      border: var(--block-edge);
+      box-shadow: var(--extrusion);
+      --depth: calc(var(--block-depth) / 2);
+    }
     #sign-in-github svg { width: 1.1rem; height: 1.1rem; }
     #sign-in-github:disabled { opacity: 0.5; cursor: default; }
     /* Unread notifications: a dot on the menu icon and on the Inbox bubble. */
@@ -1106,14 +1112,14 @@
        corners joined diagonally. Zero specificity, so a state rule only
        swaps --ink (hover, focus, shared, pressed) or --depth. */
     :where(#search-input, #reply-composer, .dock-action, .bubble, dialog.overlay, .toast,
-      #inbox-list button, #appearance-list button, #handle-input, #handle-save, #sign-in-github, #taste-reset,
+      #inbox-list button, #appearance-list button, #handle-input, #handle-save, #taste-reset,
       .swipe-content .reply-btn, .post-footer .score, .post-footer .vote-down, #reply-send,
       .query-chip, .meta .topic, .post-footer .entity, .tag, #focus-back, #find-sources, .taste-thumb) {
       border: var(--block-edge);
       box-shadow: var(--extrusion);
     }
     /* Small ones: chips and the buttons inside a card, bar or dialog. */
-    :where(#inbox-list button, #appearance-list button, #handle-input, #handle-save, #sign-in-github, #taste-reset,
+    :where(#inbox-list button, #appearance-list button, #handle-input, #handle-save, #taste-reset,
       .swipe-content .reply-btn, .post-footer .score, .post-footer .vote-down, #reply-send,
       .query-chip, .meta .topic, .post-footer .entity, .tag, #focus-back, #find-sources, .taste-thumb) {
       --depth: calc(var(--block-depth) / 2);
@@ -6001,11 +6007,11 @@
     setupInbox();
     setupTaste();
     setupProfile();
-    setupSignIn();
     setupSearch();
     setupEntityIndex();
     setupDockActions();
     setupReplies();
+    setupSignIn();
     setupLinkPage();
     setupViewportPinning();
   </script>
